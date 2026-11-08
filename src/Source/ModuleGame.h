@@ -70,22 +70,35 @@ public:
 	Car(ModulePhysics* physics, int _x, int _y);
 
 	void Update() override;
+	float CalculateForce();
 	void ResolveForces();
 	void ApplySteering(int dir);	
 	void ResolveLateralForce();					
 	void Brake();
 
+	float EvaluateCurve(float rpm);
+	
+
 private:
-	int mass;
+	float mass;
+	float motorPower = 1000;
 
 	float angle;
 	b2Vec2 forwardDirection;
 
 	float resultantForce = 10;
+
 	float driftFactor = 1;
 
 	float turnSpeed = 1; // general steering velocity
 	float maxSteerSpeed = 3; // the fastest steering velocity the car can take. cuanto más bajo, mejor tomará la curva
 
+	float clutch = 1;
+	std::pair<int, int> gears[7] = { {0, 0}, {1, 3}, {2, 2.5f}, {3, 2}, {4, 1.5f}, {5, 1}, {6, 0.8f} };
+	int currentGear;
+	float rpm;
+	float idleRpm;
+	float redLine;
 
+	float wheelRpm;
 };

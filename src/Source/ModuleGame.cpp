@@ -246,9 +246,28 @@ void Car::Update()
 	
 }
 
+float Car::CalculateForce()
+{
+	float torque = 0;
+	if (clutch < 0.1f)
+	{
+		rpm = Lerp(rpm, fmax(idleRpm, redLine) + GetRandomValue(-50, 50), GetFrameTime());
+	}
+	else
+	{
+		wheelRpm = gears[currentGear].first * gears[currentGear].second;
+		rpm = Lerp(rpm, fmax(idleRpm - 100, wheelRpm), GetFrameTime() * 3);
+		torque = (EvaluateCurve(rpm) * motorPower / rpm) * gears[currentGear].first * gears[currentGear].second * 5252.0f * clutch;
+	}
+
+	return torque;
+}
+
 void Car::ResolveForces()
 {
 	b2Body* b = body->body;
+
+	resultantForce = CalculateForce();
 
 	// CHANGE FORCE WITH THE CALCULATIONS
 	b->ApplyForce(b2Vec2(forwardDirection.x * resultantForce, forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
@@ -285,6 +304,26 @@ void Car::Brake()
 	if (b->GetLinearVelocity().x > 0 || b->GetLinearVelocity().y > 0)
 	{
 		b->ApplyForce(b2Vec2(-forwardDirection.x * resultantForce, -forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
+	}
+}
+
+float Car::EvaluateCurve(float rpm)
+{
+	double a = 0.00003125f; // lo empinada que esta la curva exponencial cuando RPM < 4000
+	double h = 3944.93482f; // la assimptota vertical de la curva logaritmica cuando RPM > 4000   // QUE SIGNIFICAN LOS NUMEROS MASON
+	double b = 8.034456f; // la base del logaritmo
+	double c = 260.0f; // el compression factor
+
+	if (rpm > redLine) return 0;
+
+	if (rpm <= 4000.0f)
+	{
+		return rpm * rpm * a;
+	}
+	else
+	{
+		float x = rpm - h;
+		return logf(x) / logf(b) * c;
 	}
 }
 
