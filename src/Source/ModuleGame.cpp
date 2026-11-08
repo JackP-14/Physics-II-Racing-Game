@@ -349,23 +349,25 @@ float Car::EvaluateCurve(float rpm)
 void Car::UpdateRpm()
 {
 	float wheelRadius = wheelDiameter / 2.0f;
-	float ratio = gears[currentGear].first * gears[currentGear].second;
 	float dt = GetFrameTime();
+
+	float speed = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
+	wheelRpm = speed / wheelRadius * 60.0f / (2.0f * PI);
 
 	if (clutch < 0.1f)
 	{
-		float jitter = (throttle < 0.05f) ? GetRandomValue(-50, 50) : 0.0f; 
+		float jitter = (throttle < 0.05f) ? GetRandomValue(-50, 50) : 0.0f;
 		float target = idleRpm + jitter + throttle * (redLine - idleRpm);
 		rpm = Lerp(rpm, target, dt * 2.0f);
 	}
 	else
 	{
-		float speed = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
-		wheelRpm = speed / wheelRadius * 60.0f / (2.0f * PI);
-		float revFloor = (idleRpm - 100.0f) + throttle * (redLine - idleRpm) * 0.4f;
-		rpm = Lerp(rpm, fmaxf(revFloor, wheelRpm * ratio), dt * 3.0f);
+		float engineRpm = idleRpm + throttle * (redLine - idleRpm);
+		rpm = Lerp(rpm, engineRpm, dt * 3.0f);
 	}
 }
+
+
 
 
 
