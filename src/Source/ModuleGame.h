@@ -75,6 +75,7 @@ public:
 	void ApplySteering(int dir);	
 	void ResolveLateralForce();					
 	void Brake();
+	void ShiftGear();
 
 	float EvaluateCurve(float rpm);
 
@@ -82,13 +83,13 @@ public:
 	
 
 private:
-	float mass = 1500.0f;
+	//float mass = 1500.0f;
 	float motorPower = 1000;
 
 	float angle;
 	b2Vec2 forwardDirection;
 
-	float resultantForce = 10;
+	float resultantForce = 0;
 	float brakeForce = 15000.0f;
 
 	float driftFactor = 1;
@@ -107,7 +108,7 @@ private:
 		{0.8f, 3.5f},   // quinta
 		{0.65f, 3.5f}   // sexta
 	};
-	int currentGear = 1;
+	int currentGear = 0;
 	float rpm = 1000;
 	float idleRpm = 1000;
 	float redLine = 7000;

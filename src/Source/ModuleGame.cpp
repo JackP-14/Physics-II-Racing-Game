@@ -232,6 +232,7 @@ void Car::Update()
 
 	if (IsKeyDown(KEY_SPACE)) clutch = 0;
 	else clutch = Lerp(clutch, 1, GetFrameTime());
+	ShiftGear();
 
 	ResolveLateralForce();
 
@@ -250,8 +251,9 @@ void Car::Update()
 		Brake();
 	}
 
-	TraceLog(LOG_INFO, "%f", CalculateForce());
-	TraceLog(LOG_INFO, "%f", rpm);
+	TraceLog(LOG_INFO, "FORCE: %f", CalculateForce());
+	TraceLog(LOG_INFO, "RPM: %f", rpm);
+	TraceLog(LOG_INFO, "RPM: %d", currentGear);
 	
 }
 
@@ -309,6 +311,16 @@ void Car::Brake()
 	if (fabsf(forwardSpeed) > 0.1f)
 	{
 		b->ApplyForce(b2Vec2(-forwardDirection.x * brakeForce, -forwardDirection.y * brakeForce), b->GetWorldCenter(), true);
+	}
+}
+
+void Car::ShiftGear()
+{
+	if (clutch < 0.1f) 
+	{
+		if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) currentGear++;
+		if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) currentGear--;
+		if (currentGear < 0) currentGear = 0;
 	}
 }
 
