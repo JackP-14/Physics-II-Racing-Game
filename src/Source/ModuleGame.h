@@ -86,6 +86,8 @@ private:
 	//float mass = 1500.0f;
 	float motorPower = 1000;
 
+	b2Vec2 ogOfCoor = { 0.0f, 0.0f };
+
 	float angle;
 	b2Vec2 forwardDirection;
 

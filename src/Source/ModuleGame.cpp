@@ -253,7 +253,7 @@ void Car::Update()
 
 	TraceLog(LOG_INFO, "FORCE: %f", CalculateForce());
 	TraceLog(LOG_INFO, "RPM: %f", rpm);
-	TraceLog(LOG_INFO, "RPM: %d", currentGear);
+	TraceLog(LOG_INFO, "GEAR: %d", currentGear);
 	
 }
 
@@ -276,6 +276,8 @@ void Car::ResolveForces()
 
 	// CHANGE FORCE WITH THE CALCULATIONS
 	b->ApplyForce(b2Vec2(forwardDirection.x * resultantForce, forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
+
+	TraceLog(LOG_INFO, "VEL: %f", b->GetLinearVelocityFromLocalPoint(ogOfCoor));
 }
 
 void Car::ApplySteering(int direction)
@@ -360,7 +362,8 @@ void Car::UpdateRpm()
 	{
 		float speed = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
 		wheelRpm = speed / wheelRadius * 60.0f / (2.0f * PI);
-		rpm = Lerp(rpm, fmaxf(idleRpm - 100.0f, wheelRpm * ratio), dt * 3.0f);
+		float revFloor = (idleRpm - 100.0f) + throttle * (redLine - idleRpm) * 0.4f;
+		rpm = Lerp(rpm, fmaxf(revFloor, wheelRpm * ratio), dt * 3.0f);
 	}
 }
 
