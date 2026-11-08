@@ -52,7 +52,7 @@ bool ModuleGame::Start()
 	//sensor->listener = this;
 
 	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
-	car->body->body->GetFixtureList()->SetDensity(1500.0f); // masa del coche
+	car->body->body->GetFixtureList()->SetDensity(750.0f); // masa del coche
 	car->body->body->ResetMassData();
 	cars.push_back(car);
 
@@ -240,10 +240,11 @@ void Car::Update()
 	if (IsKeyDown(KEY_D)) steer += 1;
 	ApplySteering(steer);
 
-	if (IsKeyDown(KEY_W))
-	{
-		ResolveForces();
-	}
+	float throttleTarget = IsKeyDown(KEY_W) ? 1.0f : 0.0f;
+	throttle = Lerp(throttle, throttleTarget, GetFrameTime() * 5.0f);
+	UpdateRpm();
+	ResolveForces();
+
 	if (IsKeyDown(KEY_S))
 	{
 		Brake();
@@ -256,25 +257,13 @@ void Car::Update()
 
 float Car::CalculateForce()
 {
-	float torque = 0;
-	float force = 0;
+	if (clutch < 0.1f) return 0.0f;
+
 	float wheelRadius = wheelDiameter / 2.0f;
 	float ratio = gears[currentGear].first * gears[currentGear].second;
-	if (clutch < 0.1f)
-	{
-		rpm = Lerp(rpm, idleRpm + GetRandomValue(-50, 50), GetFrameTime());
-	}
-	else
-	{
-		float speed = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
-		wheelRpm = speed / wheelRadius * 60.0f / (2.0f * PI);
-		float targetRpm = fmaxf(idleRpm - 100.0f, wheelRpm * ratio);
-		rpm = Lerp(rpm, targetRpm, GetFrameTime() * 3.0f);
-		torque = (EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm) * ratio * clutch * 1.3558f;
-		force = torque / wheelRadius;
-	}
 
-	return force;
+	float torque = (EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm) * ratio * clutch * 1.3558f;
+	return torque / wheelRadius;
 }
 
 void Car::ResolveForces()
@@ -340,6 +329,26 @@ float Car::EvaluateCurve(float rpm)
 	{
 		float x = rpm - h;
 		return logf(x) / logf(b) * c;
+	}
+}
+
+void Car::UpdateRpm()
+{
+	float wheelRadius = wheelDiameter / 2.0f;
+	float ratio = gears[currentGear].first * gears[currentGear].second;
+	float dt = GetFrameTime();
+
+	if (clutch < 0.1f)
+	{
+		float jitter = (throttle < 0.05f) ? GetRandomValue(-50, 50) : 0.0f; 
+		float target = idleRpm + jitter + throttle * (redLine - idleRpm);
+		rpm = Lerp(rpm, target, dt * 2.0f);
+	}
+	else
+	{
+		float speed = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
+		wheelRpm = speed / wheelRadius * 60.0f / (2.0f * PI);
+		rpm = Lerp(rpm, fmaxf(idleRpm - 100.0f, wheelRpm * ratio), dt * 3.0f);
 	}
 }
 

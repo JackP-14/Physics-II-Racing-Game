@@ -77,6 +77,8 @@ public:
 	void Brake();
 
 	float EvaluateCurve(float rpm);
+
+	void UpdateRpm();
 	
 
 private:
@@ -95,6 +97,7 @@ private:
 	float maxSteerSpeed = 3; // the fastest steering velocity the car can take. cuanto más bajo, mejor tomará la curva
 
 	float clutch = 1;
+	float throttle;
 	std::pair<float, float> gears[7] = {
 		{0.0f, 0.0f},   // punto muerto
 		{3.6f, 3.5f},   // primera
