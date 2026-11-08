@@ -12,6 +12,14 @@ inline float Lerp(float a, float b, float t)
 	return a + (b - a) * t;
 }
 
+inline float Module(b2Vec2 vector)
+{
+	float x = vector.x * vector.x;
+	float y = vector.y * vector.y;
+	float z = x + y;
+	return sqrt(z);
+}
+
 // PhysicEntity ----------------------------------------
 PhysicEntity::PhysicEntity(PhysBody* _body)
 	: body(_body)
@@ -248,15 +256,18 @@ void Car::ResolveForces()
 
 void Car::ApplySteering(int direction)
 {
-	if (resultantForce != 0)
+	b2Body* b = body->body;
+	b2Vec2 vel = b->GetLinearVelocity();
+	float speed = Module(vel);
+
+	if (speed >= 0.13f) // if the car doesnt go faster than this, it wont turn
 	{
-		b2Body* b = body->body;
-		float target = direction * turnSpeed;
+		float speedFactor = fminf(speed / maxSteerSpeed, 1.0f);
+		float target = direction * turnSpeed * speedFactor;
 		float diff = target - b->GetAngularVelocity();
 		diff *= fminf(1.0f, 10.0f * GetFrameTime());
 		b->ApplyAngularImpulse(b->GetInertia() * diff, true);
 	}
-	
 }
 
 void Car::ResolveLateralForce()
