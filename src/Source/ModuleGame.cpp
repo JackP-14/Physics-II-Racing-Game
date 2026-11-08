@@ -52,6 +52,8 @@ bool ModuleGame::Start()
 	//sensor->listener = this;
 
 	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
+	car->body->body->GetFixtureList()->SetDensity(750.0f); // masa del coche
+	car->body->body->ResetMassData();
 	cars.push_back(car);
 
 	return ret;
@@ -228,6 +230,10 @@ void Car::Update()
 	angle = body->body->GetAngle();
 	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
 
+	if (IsKeyDown(KEY_SPACE)) clutch = 0;
+	else clutch = Lerp(clutch, 1, GetFrameTime());
+	ShiftGear();
+
 	ResolveLateralForce();
 
 	int steer = 0;
@@ -235,20 +241,38 @@ void Car::Update()
 	if (IsKeyDown(KEY_D)) steer += 1;
 	ApplySteering(steer);
 
-	if (IsKeyDown(KEY_W))
-	{
-		ResolveForces();
-	}
+	float throttleTarget = IsKeyDown(KEY_W) ? 1.0f : 0.0f;
+	throttle = Lerp(throttle, throttleTarget, GetFrameTime() * 5.0f);
+	UpdateRpm();
+	ResolveForces();
+
 	if (IsKeyDown(KEY_S))
 	{
 		Brake();
 	}
+
+	TraceLog(LOG_INFO, "FORCE: %f", CalculateForce());
+	TraceLog(LOG_INFO, "RPM: %f", rpm);
+	TraceLog(LOG_INFO, "RPM: %d", currentGear);
 	
+}
+
+float Car::CalculateForce()
+{
+	if (clutch < 0.1f) return 0.0f;
+
+	float wheelRadius = wheelDiameter / 2.0f;
+	float ratio = gears[currentGear].first * gears[currentGear].second;
+
+	float torque = (EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm) * ratio * clutch * 1.3558f;
+	return torque / wheelRadius;
 }
 
 void Car::ResolveForces()
 {
 	b2Body* b = body->body;
+
+	resultantForce = CalculateForce() * 2; // calculate force es de cada rueda
 
 	// CHANGE FORCE WITH THE CALCULATIONS
 	b->ApplyForce(b2Vec2(forwardDirection.x * resultantForce, forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
@@ -282,9 +306,61 @@ void Car::ResolveLateralForce()
 void Car::Brake()
 {
 	b2Body* b = body->body;
-	if (b->GetLinearVelocity().x > 0 || b->GetLinearVelocity().y > 0)
+	float forwardSpeed = b2Dot(b->GetLinearVelocity(), forwardDirection);
+
+	if (fabsf(forwardSpeed) > 0.1f)
 	{
-		b->ApplyForce(b2Vec2(-forwardDirection.x * resultantForce, -forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
+		b->ApplyForce(b2Vec2(-forwardDirection.x * brakeForce, -forwardDirection.y * brakeForce), b->GetWorldCenter(), true);
+	}
+}
+
+void Car::ShiftGear()
+{
+	if (clutch < 0.1f) 
+	{
+		if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) currentGear++;
+		if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) currentGear--;
+		if (currentGear < 0) currentGear = 0;
+	}
+}
+
+float Car::EvaluateCurve(float rpm)
+{
+	double a = 0.00003125f; // lo empinada que esta la curva exponencial cuando RPM < 4000
+	double h = 3944.93482f; // la assimptota vertical de la curva logaritmica cuando RPM > 4000   // QUE SIGNIFICAN LOS NUMEROS MASON
+	double b = 8.034456f; // la base del logaritmo
+	double c = 260.0f; // el compression factor
+
+	if (rpm > redLine) return 0;
+
+	if (rpm <= 4000.0f)
+	{
+		return rpm * rpm * a;
+	}
+	else
+	{
+		float x = rpm - h;
+		return logf(x) / logf(b) * c;
+	}
+}
+
+void Car::UpdateRpm()
+{
+	float wheelRadius = wheelDiameter / 2.0f;
+	float ratio = gears[currentGear].first * gears[currentGear].second;
+	float dt = GetFrameTime();
+
+	if (clutch < 0.1f)
+	{
+		float jitter = (throttle < 0.05f) ? GetRandomValue(-50, 50) : 0.0f; 
+		float target = idleRpm + jitter + throttle * (redLine - idleRpm);
+		rpm = Lerp(rpm, target, dt * 2.0f);
+	}
+	else
+	{
+		float speed = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
+		wheelRpm = speed / wheelRadius * 60.0f / (2.0f * PI);
+		rpm = Lerp(rpm, fmaxf(idleRpm - 100.0f, wheelRpm * ratio), dt * 3.0f);
 	}
 }
 
