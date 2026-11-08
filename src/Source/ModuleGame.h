@@ -80,7 +80,7 @@ public:
 	
 
 private:
-	float mass;
+	float mass = 1500.0f;
 	float motorPower = 1000;
 
 	float angle;

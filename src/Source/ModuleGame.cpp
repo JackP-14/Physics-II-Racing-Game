@@ -52,6 +52,8 @@ bool ModuleGame::Start()
 	//sensor->listener = this;
 
 	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
+	car->body->body->GetFixtureList()->SetDensity(1500.0f); // masa del coche
+	car->body->body->ResetMassData();
 	cars.push_back(car);
 
 	return ret;
@@ -256,7 +258,8 @@ float Car::CalculateForce()
 {
 	float torque = 0;
 	float force = 0;
-	float wheelRadius = wheelDiameter / 2;
+	float wheelRadius = wheelDiameter / 2.0f;
+	float ratio = gears[currentGear].first * gears[currentGear].second;
 	if (clutch < 0.1f)
 	{
 		rpm = Lerp(rpm, fmax(idleRpm, redLine) + GetRandomValue(-50, 50), GetFrameTime());
@@ -265,7 +268,7 @@ float Car::CalculateForce()
 	{
 		wheelRpm = gears[currentGear].first * gears[currentGear].second;
 		rpm = Lerp(rpm, fmax(idleRpm - 100, wheelRpm), GetFrameTime() * 3);
-		torque = (EvaluateCurve(rpm) * motorPower / rpm) * gears[currentGear].first * gears[currentGear].second * 5252.0f * clutch;
+		torque = (EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm) * gears[currentGear].first * gears[currentGear].second * clutch * 1.3558f;
 		force = torque / wheelRadius;
 	}
 
