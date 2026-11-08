@@ -231,6 +231,10 @@ void Car::Update()
 	{
 		ResolveForces();
 	}
+	if (IsKeyDown(KEY_S))
+	{
+		Brake();
+	}
 	
 }
 
@@ -244,11 +248,15 @@ void Car::ResolveForces()
 
 void Car::ApplySteering(int direction)
 {
-	b2Body* b = body->body;
-	float target = direction * turnSpeed;
-	float diff = target - b->GetAngularVelocity();
-	diff *= fminf(1.0f, 10.0f * GetFrameTime());
-	b->ApplyAngularImpulse(b->GetInertia() * diff, true);
+	if (resultantForce != 0)
+	{
+		b2Body* b = body->body;
+		float target = direction * turnSpeed;
+		float diff = target - b->GetAngularVelocity();
+		diff *= fminf(1.0f, 10.0f * GetFrameTime());
+		b->ApplyAngularImpulse(b->GetInertia() * diff, true);
+	}
+	
 }
 
 void Car::ResolveLateralForce()
@@ -259,6 +267,16 @@ void Car::ResolveLateralForce()
 	b2Vec2 lateralVel = b2Dot(right, vel) * right;
 	b->SetLinearVelocity(vel - driftFactor * lateralVel);
 }
+
+void Car::Brake()
+{
+	b2Body* b = body->body;
+	if (b->GetLinearVelocity().x > 0 || b->GetLinearVelocity().y > 0)
+	{
+		b->ApplyForce(b2Vec2(-forwardDirection.x * resultantForce, -forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
+	}
+}
+
 
 
 

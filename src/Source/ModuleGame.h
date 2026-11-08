@@ -73,6 +73,7 @@ public:
 	void ResolveForces();
 	void ApplySteering(int dir);			//b2Body* b = body->body;
 	void ResolveLateralForce();								//b->ApplyTorque(direction * resultantForce);
+	void Brake();
 
 private:
 	int mass;
