@@ -1,0 +1,267 @@
+#include "Globals.h"
+#include "Application.h"
+#include "ModuleRender.h"
+#include "ModuleGame.h"
+#include "ModuleAudio.h"
+#include "ModulePhysics.h"
+
+#include <algorithm>
+
+inline float Lerp(float a, float b, float t)
+{
+	return a + (b - a) * t;
+}
+
+// PhysicEntity ----------------------------------------
+PhysicEntity::PhysicEntity(PhysBody* _body)
+	: body(_body)
+{
+}
+
+// ModuleGame ------------------------------------------
+ModuleGame::ModuleGame(Application* app, bool start_enabled) : Module(app, start_enabled)
+{
+	ray_on = false;
+	ray.x = ray.y = 0;
+	car = NULL;
+}
+
+ModuleGame::~ModuleGame()
+{}
+
+// Load assets
+bool ModuleGame::Start()
+{
+	LOG("Loading Intro assets");
+	bool ret = true;
+
+	App->renderer->camera.x = App->renderer->camera.y = 0;
+
+	//bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
+
+	//// Sensor at the bottom of the screen
+	//sensor = App->physics->CreateRectangleSensor(SCREEN_WIDTH / 2, SCREEN_HEIGHT, SCREEN_WIDTH / 2, 25);
+	//sensor->listener = this;
+
+	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
+	cars.push_back(car);
+
+	return ret;
+}
+
+// Unload assets
+bool ModuleGame::CleanUp()
+{
+	LOG("Unloading Intro scene");
+
+	DestroyAllEntities();
+
+	if (car != NULL)
+	{
+		App->physics->DestroyBody(car->body);
+		delete car;
+		car = NULL;
+	}
+	cars.clear();
+
+	return true;
+}
+
+// Update: draw background
+update_status ModuleGame::Update()
+{
+	// Destroy the bodies that touched the sensor
+	for (PhysBody* body : bodies_to_destroy)
+	{
+		for (PhysicEntity* entity : entities)
+		{
+			if (entity->body == body)
+			{
+				DestroyEntity(entity);
+				break;
+			}
+		}
+	}
+	bodies_to_destroy.clear();
+
+	// Top view balls ------------------------------------------------------
+
+	// TODO 1: Every second, create a ball at the left of the screen, at a random height
+	// Destroy it after 10 seconds
+	for (Car* c : cars)
+	{
+		b2Vec2 force(-10.0f, 0.0f);
+		// TODO 4: Friction against the floor: static and dynamic
+		App->physics->ApplyFriction(c->body, force);
+	}
+
+
+	// TODO 3: Random mass for each ball, from 1 kg to 100 kg. Heavier balls are bigger
+
+
+	// TODO 4: Friction against the floor: static and dynamic
+	// Implement it in ModulePhysics::ApplyFriction()
+
+	// TODO 5: S increases the static friction coefficient. Past 1.0, back to 0
+
+
+	// TODO 6: D increases the dynamic friction coefficient. Past 1.0, back to 0
+
+
+	if (IsKeyPressed(KEY_SPACE))
+	{
+		ray_on = !ray_on;
+		ray.x = GetMouseX();
+		ray.y = GetMouseY();
+	}
+
+	if (IsKeyPressed(KEY_BACKSPACE))
+	{
+		DestroyAllEntities();
+	}
+
+	// Prepare for raycast ------------------------------------------------------
+
+	vec2i mouse;
+	mouse.x = GetMouseX();
+	mouse.y = GetMouseY();
+	int ray_hit = ray.DistanceTo(mouse);
+
+	vec2f normal(0.0f, 0.0f);
+
+	// All draw functions ------------------------------------------------------
+
+	if (car != NULL)
+		car->Update();
+
+	for (PhysicEntity* entity : entities)
+	{
+		entity->Update();
+
+		// Keep the closest hit
+		if (ray_on)
+		{
+			vec2f hit_normal(0.0f, 0.0f);
+			int hit = entity->body->RayCast(ray.x, ray.y, mouse.x, mouse.y, hit_normal.x, hit_normal.y);
+			if (hit >= 0 && hit < ray_hit)
+			{
+				ray_hit = hit;
+				normal = hit_normal;
+			}
+		}
+	}
+
+	// TODO 5 and 6: Show both coefficients at the bottom of the screen
+
+
+	// ray -----------------
+	if (ray_on == true)
+	{
+		vec2f destination((float)(mouse.x - ray.x), (float)(mouse.y - ray.y));
+		destination.Normalize();
+		destination *= (float)ray_hit;
+
+		DrawLine(ray.x, ray.y, (int)(ray.x + destination.x), (int)(ray.y + destination.y), RED);
+
+		if (normal.x != 0.0f || normal.y != 0.0f)
+		{
+			DrawLine((int)(ray.x + destination.x), (int)(ray.y + destination.y), (int)(ray.x + destination.x + normal.x * 25.0f), (int)(ray.y + destination.y + normal.y * 25.0f), Color{ 100, 255, 100, 255 });
+		}
+	}
+
+	return UPDATE_CONTINUE;
+}
+
+// Circles play bonus_fx when they collide
+void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
+{
+	// Bodies that touch the sensor are destroyed
+	if (car != NULL && bodyA == car->body)
+	{
+		// Never destroy bodies inside a collision callback: the world is locked
+		// Keep them in a list and destroy them in Update()
+		if (bodyB != NULL && std::find(bodies_to_destroy.begin(), bodies_to_destroy.end(), bodyB) == bodies_to_destroy.end())
+			bodies_to_destroy.push_back(bodyB);
+		return;
+	}
+
+	if (car != NULL && bodyB == car->body)
+		return;
+
+	App->audio->PlayFx(bonus_fx);
+}
+
+void ModuleGame::DestroyEntity(PhysicEntity* entity)
+{
+	entities.erase(std::find(entities.begin(), entities.end(), entity));
+	App->physics->DestroyBody(entity->body);
+	delete entity;
+}
+
+void ModuleGame::DestroyAllEntities()
+{
+	for (PhysicEntity* entity : entities)
+	{
+		App->physics->DestroyBody(entity->body);
+		delete entity;
+	}
+	entities.clear();
+
+	bodies_to_destroy.clear();
+}
+
+Car::Car(ModulePhysics* physics, int _x, int _y)
+	: PhysicEntity(physics->CreateRectangle(_x, _y, METERS_TO_PIXELS(2), METERS_TO_PIXELS(1)))
+{
+}
+
+void Car::Update()
+{
+	angle = body->body->GetAngle();
+	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
+
+	ResolveLateralForce();
+
+	int steer = 0;
+	if (IsKeyDown(KEY_A)) steer -= 1;
+	if (IsKeyDown(KEY_D)) steer += 1;
+	ApplySteering(steer);
+
+	if (IsKeyDown(KEY_W))
+	{
+		ResolveForces();
+	}
+	
+}
+
+void Car::ResolveForces()
+{
+	b2Body* b = body->body;
+
+	// CHANGE FORCE WITH THE CALCULATIONS
+	b->ApplyForce(b2Vec2(forwardDirection.x * resultantForce, forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
+}
+
+void Car::ApplySteering(int direction)
+{
+	b2Body* b = body->body;
+	float target = direction * turnSpeed;
+	float diff = target - b->GetAngularVelocity();
+	diff *= fminf(1.0f, 10.0f * GetFrameTime());
+	b->ApplyAngularImpulse(b->GetInertia() * diff, true);
+}
+
+void Car::ResolveLateralForce()
+{
+	b2Body* b = body->body;
+	b2Vec2 right = b->GetWorldVector(b2Vec2(0, 1));
+	b2Vec2 vel = b->GetLinearVelocity();
+	b2Vec2 lateralVel = b2Dot(right, vel) * right;
+	b->SetLinearVelocity(vel - driftFactor * lateralVel);
+}
+
+
+
+	
+
+
