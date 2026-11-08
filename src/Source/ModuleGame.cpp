@@ -231,7 +231,7 @@ void Car::Update()
 	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
 
 	if (IsKeyDown(KEY_SPACE)) clutch = 0;
-	else Lerp(clutch, 1, GetFrameTime());
+	else clutch = Lerp(clutch, 1, GetFrameTime());
 
 	ResolveLateralForce();
 
@@ -249,8 +249,8 @@ void Car::Update()
 		Brake();
 	}
 
-	TraceLog(LOG_INFO, "holaaaaaa");
-	TraceLog(LOG_INFO, "%d", CalculateForce());
+	TraceLog(LOG_INFO, "%f", CalculateForce());
+	TraceLog(LOG_INFO, "%f", rpm);
 	
 }
 
@@ -262,13 +262,15 @@ float Car::CalculateForce()
 	float ratio = gears[currentGear].first * gears[currentGear].second;
 	if (clutch < 0.1f)
 	{
-		rpm = Lerp(rpm, fmax(idleRpm, redLine) + GetRandomValue(-50, 50), GetFrameTime());
+		rpm = Lerp(rpm, idleRpm + GetRandomValue(-50, 50), GetFrameTime());
 	}
 	else
 	{
-		wheelRpm = gears[currentGear].first * gears[currentGear].second;
-		rpm = Lerp(rpm, fmax(idleRpm - 100, wheelRpm), GetFrameTime() * 3);
-		torque = (EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm) * gears[currentGear].first * gears[currentGear].second * clutch * 1.3558f;
+		float speed = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
+		wheelRpm = speed / wheelRadius * 60.0f / (2.0f * PI);
+		float targetRpm = fmaxf(idleRpm - 100.0f, wheelRpm * ratio);
+		rpm = Lerp(rpm, targetRpm, GetFrameTime() * 3.0f);
+		torque = (EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm) * ratio * clutch * 1.3558f;
 		force = torque / wheelRadius;
 	}
 
@@ -313,9 +315,11 @@ void Car::ResolveLateralForce()
 void Car::Brake()
 {
 	b2Body* b = body->body;
-	if (b->GetLinearVelocity().x > 0 || b->GetLinearVelocity().y > 0)
+	float forwardSpeed = b2Dot(b->GetLinearVelocity(), forwardDirection);
+
+	if (fabsf(forwardSpeed) > 0.1f)
 	{
-		b->ApplyForce(b2Vec2(-forwardDirection.x * resultantForce, -forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
+		b->ApplyForce(b2Vec2(-forwardDirection.x * brakeForce, -forwardDirection.y * brakeForce), b->GetWorldCenter(), true);
 	}
 }
 
