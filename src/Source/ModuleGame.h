@@ -95,10 +95,12 @@ private:
 
 	float clutch = 1;
 	std::pair<int, int> gears[7] = { {0, 0}, {1, 3}, {2, 2.5f}, {3, 2}, {4, 1.5f}, {5, 1}, {6, 0.8f} };
-	int currentGear;
-	float rpm;
-	float idleRpm;
-	float redLine;
+	int currentGear = 1;
+	float rpm = 1000;
+	float idleRpm = 1000;
+	float redLine = 7000;
+
+	float wheelDiameter = 0.67f; // os juro que no me lo he inventado
 
 	float wheelRpm;
 };

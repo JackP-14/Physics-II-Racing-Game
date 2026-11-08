@@ -228,6 +228,9 @@ void Car::Update()
 	angle = body->body->GetAngle();
 	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
 
+	if (IsKeyDown(KEY_SPACE)) clutch = 0;
+	else Lerp(clutch, 1, GetFrameTime());
+
 	ResolveLateralForce();
 
 	int steer = 0;
@@ -243,12 +246,17 @@ void Car::Update()
 	{
 		Brake();
 	}
+
+	TraceLog(LOG_INFO, "holaaaaaa");
+	TraceLog(LOG_INFO, "%d", CalculateForce());
 	
 }
 
 float Car::CalculateForce()
 {
 	float torque = 0;
+	float force = 0;
+	float wheelRadius = wheelDiameter / 2;
 	if (clutch < 0.1f)
 	{
 		rpm = Lerp(rpm, fmax(idleRpm, redLine) + GetRandomValue(-50, 50), GetFrameTime());
@@ -258,16 +266,17 @@ float Car::CalculateForce()
 		wheelRpm = gears[currentGear].first * gears[currentGear].second;
 		rpm = Lerp(rpm, fmax(idleRpm - 100, wheelRpm), GetFrameTime() * 3);
 		torque = (EvaluateCurve(rpm) * motorPower / rpm) * gears[currentGear].first * gears[currentGear].second * 5252.0f * clutch;
+		force = torque / wheelRadius;
 	}
 
-	return torque;
+	return force;
 }
 
 void Car::ResolveForces()
 {
 	b2Body* b = body->body;
 
-	resultantForce = CalculateForce();
+	resultantForce = CalculateForce() * 2; // calculate force es de cada rueda
 
 	// CHANGE FORCE WITH THE CALCULATIONS
 	b->ApplyForce(b2Vec2(forwardDirection.x * resultantForce, forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
