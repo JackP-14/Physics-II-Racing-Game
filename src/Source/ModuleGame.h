@@ -71,8 +71,9 @@ public:
 
 	void Update() override;
 	void ResolveForces();
-	void ApplySteering(int dir);			//b2Body* b = body->body;
-	void ResolveLateralForce();								//b->ApplyTorque(direction * resultantForce);
+	void ApplySteering(int dir);	
+	void ResolveLateralForce();					
+	void Brake();
 
 private:
 	int mass;
@@ -83,7 +84,8 @@ private:
 	float resultantForce = 10;
 	float driftFactor = 1;
 
-	float turnSpeed = 1;
+	float turnSpeed = 1; // general steering velocity
+	float maxSteerSpeed = 3; // the fastest steering velocity the car can take. cuanto más bajo, mejor tomará la curva
 
 
 };
