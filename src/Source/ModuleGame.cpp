@@ -364,7 +364,7 @@ void Car::ShiftGear()
 float Car::EvaluateCurve(float rpm)
 {
 	double a = 0.00003125f; // lo empinada que esta la curva exponencial cuando RPM < 4000
-	double h = 3944.93482f; // la assimptota vertical de la curva logaritmica cuando RPM > 4000   // QUE SIGNIFICAN LOS NUMEROS MASON
+	double h = 3944.93482f; // la assimptota vertical de la curva logaritmica cuando RPM > 4000
 	double b = 8.034456f; // la base del logaritmo
 	double c = 260.0f; // el compression factor
 
