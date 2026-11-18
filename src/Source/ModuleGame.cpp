@@ -98,11 +98,12 @@ update_status ModuleGame::Update()
 
 	// TODO 1: Every second, create a ball at the left of the screen, at a random height
 	// Destroy it after 10 seconds
+
 	for (Car* c : cars)
 	{
-		b2Vec2 force(-10.0f, 0.0f);
-		// TODO 4: Friction against the floor: static and dynamic
-		App->physics->ApplyFriction(c->body, force);
+		b2Vec2 drive(c->GetForwardDirection().x * c->GetResultantForce(),
+			c->GetForwardDirection().y * c->GetResultantForce());
+		App->physics->ApplyFriction(c->body, drive);
 	}
 
 
@@ -255,6 +256,16 @@ void Car::Update()
 	TraceLog(LOG_INFO, "RPM: %f", rpm);
 	TraceLog(LOG_INFO, "GEAR: %d", currentGear);
 	
+}
+
+b2Vec2 Car::GetForwardDirection()
+{
+	return forwardDirection;
+}
+
+float Car::GetResultantForce()
+{
+	return resultantForce;
 }
 
 float Car::CalculateForce()
