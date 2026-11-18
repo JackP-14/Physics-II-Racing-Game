@@ -54,6 +54,9 @@ bool ModuleGame::Start()
 	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
 	car->body->body->GetFixtureList()->SetDensity(750.0f); // masa del coche
 	car->body->body->ResetMassData();
+	
+	car->carStaticFriction = App->physics->static_friction;
+
 	cars.push_back(car);
 
 	return ret;
@@ -310,10 +313,31 @@ void Car::ApplySteering(int direction)
 void Car::ResolveLateralForce()
 {
 	b2Body* b = body->body;
+
 	b2Vec2 right = b->GetWorldVector(b2Vec2(0, 1));
-	b2Vec2 vel = b->GetLinearVelocity();
-	b2Vec2 lateralVel = b2Dot(right, vel) * right;
-	b->SetLinearVelocity(vel - driftFactor * lateralVel);
+	float lateralSpeed = b2Dot(right, b->GetLinearVelocity());
+	
+	float N = b->GetMass() * GRAVITY_Z;
+	float muS = carStaticFriction;
+	float muK = carDynamicFriction;
+
+	float needed = b->GetMass() * fabsf(lateralSpeed);
+	float maxGrip = muS * N * PHYSICS_DT;
+
+	float impulse;
+	if (needed <= maxGrip)
+	{
+		impulse = needed;
+		drifting = false;
+	}
+	else
+	{
+		impulse = fminf(needed, muK * N * PHYSICS_DT);
+		drifting = true;
+	}
+
+	float sign = (lateralSpeed > 0.0f) ? -1.0f : 1.0f;
+	b->ApplyLinearImpulseToCenter(b2Vec2(sign * impulse * right.x, sign * impulse * right.y), true);
 }
 
 void Car::Brake()
