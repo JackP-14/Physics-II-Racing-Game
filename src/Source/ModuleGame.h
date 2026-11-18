@@ -36,6 +36,7 @@ public:
 	~ModuleGame();
 
 	bool Start();
+	void UpdateCamera();
 	update_status Update();
 	bool CleanUp();
 
@@ -55,6 +56,7 @@ public:
 
 	vec2<int> ray;
 	bool ray_on;
+	bool player_centered_camera;
 
 	// Sensor at the bottom of the screen
 	/*PhysBody* sensor;*/
@@ -69,6 +71,7 @@ class Car : public PhysicEntity
 public:
 	Car(ModulePhysics* physics, int _x, int _y);
 
+	
 	void Update() override;
 	b2Vec2 GetForwardDirection();
 	float GetResultantForce();

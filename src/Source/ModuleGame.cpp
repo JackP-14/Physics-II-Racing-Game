@@ -42,7 +42,7 @@ bool ModuleGame::Start()
 {
 	LOG("Loading Intro assets");
 	bool ret = true;
-
+	player_centered_camera = true;
 	App->renderer->camera.x = App->renderer->camera.y = 0;
 
 	//bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
@@ -78,6 +78,13 @@ bool ModuleGame::CleanUp()
 	cars.clear();
 
 	return true;
+}
+
+void ModuleGame::UpdateCamera() {
+	int x, y;
+	car->body->GetPosition(x, y);
+	App->renderer->camera.x = SCREEN_WIDTH/2 - x;
+	App->renderer->camera.y = SCREEN_HEIGHT/2 - y;
 }
 
 // Update: draw background
@@ -134,6 +141,13 @@ update_status ModuleGame::Update()
 		DestroyAllEntities();
 	}
 
+	if (IsKeyPressed(KEY_P))
+	{
+		player_centered_camera = !player_centered_camera;
+	}
+	if (player_centered_camera) {
+		UpdateCamera();
+	}
 	// Prepare for raycast ------------------------------------------------------
 
 	vec2i mouse;
