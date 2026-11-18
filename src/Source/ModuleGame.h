@@ -70,6 +70,8 @@ public:
 	Car(ModulePhysics* physics, int _x, int _y);
 
 	void Update() override;
+	b2Vec2 GetForwardDirection();
+	float GetResultantForce();
 	float CalculateForce();
 	void ResolveForces();
 	void ApplySteering(int dir);	
@@ -80,8 +82,10 @@ public:
 	float EvaluateCurve(float rpm);
 
 	void UpdateRpm();
-	
 
+	float carStaticFriction;
+	float carDynamicFriction;
+	
 private:
 	//float mass = 1500.0f;
 	float motorPower = 1000;
@@ -94,7 +98,8 @@ private:
 	float resultantForce = 0;
 	float brakeForce = 15000.0f;
 
-	float driftFactor = 1;
+	float driftFactor = 0.8;
+	bool drifting;
 
 	float turnSpeed = 1; // general steering velocity
 	float maxSteerSpeed = 3; // the fastest steering velocity the car can take. cuanto más bajo, mejor tomará la curva

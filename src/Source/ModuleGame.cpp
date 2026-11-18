@@ -54,6 +54,9 @@ bool ModuleGame::Start()
 	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
 	car->body->body->GetFixtureList()->SetDensity(750.0f); // masa del coche
 	car->body->body->ResetMassData();
+	
+	car->carStaticFriction = App->physics->static_friction;
+
 	cars.push_back(car);
 
 	return ret;
@@ -98,11 +101,12 @@ update_status ModuleGame::Update()
 
 	// TODO 1: Every second, create a ball at the left of the screen, at a random height
 	// Destroy it after 10 seconds
+
 	for (Car* c : cars)
 	{
-		b2Vec2 force(-10.0f, 0.0f);
-		// TODO 4: Friction against the floor: static and dynamic
-		App->physics->ApplyFriction(c->body, force);
+		b2Vec2 drive(c->GetForwardDirection().x * c->GetResultantForce(),
+			c->GetForwardDirection().y * c->GetResultantForce());
+		App->physics->ApplyFriction(c->body, drive);
 	}
 
 
@@ -257,6 +261,16 @@ void Car::Update()
 	
 }
 
+b2Vec2 Car::GetForwardDirection()
+{
+	return forwardDirection;
+}
+
+float Car::GetResultantForce()
+{
+	return resultantForce;
+}
+
 float Car::CalculateForce()
 {
 	if (clutch < 0.1f) return 0.0f;
@@ -299,10 +313,31 @@ void Car::ApplySteering(int direction)
 void Car::ResolveLateralForce()
 {
 	b2Body* b = body->body;
+
 	b2Vec2 right = b->GetWorldVector(b2Vec2(0, 1));
-	b2Vec2 vel = b->GetLinearVelocity();
-	b2Vec2 lateralVel = b2Dot(right, vel) * right;
-	b->SetLinearVelocity(vel - driftFactor * lateralVel);
+	float lateralSpeed = b2Dot(right, b->GetLinearVelocity());
+	
+	float N = b->GetMass() * GRAVITY_Z;
+	float muS = carStaticFriction;
+	float muK = carDynamicFriction;
+
+	float needed = b->GetMass() * fabsf(lateralSpeed);
+	float maxGrip = muS * N * PHYSICS_DT;
+
+	float impulse;
+	if (needed <= maxGrip)
+	{
+		impulse = needed;
+		drifting = false;
+	}
+	else
+	{
+		impulse = fminf(needed, muK * N * PHYSICS_DT);
+		drifting = true;
+	}
+
+	float sign = (lateralSpeed > 0.0f) ? -1.0f : 1.0f;
+	b->ApplyLinearImpulseToCenter(b2Vec2(sign * impulse * right.x, sign * impulse * right.y), true);
 }
 
 void Car::Brake()
@@ -329,7 +364,7 @@ void Car::ShiftGear()
 float Car::EvaluateCurve(float rpm)
 {
 	double a = 0.00003125f; // lo empinada que esta la curva exponencial cuando RPM < 4000
-	double h = 3944.93482f; // la assimptota vertical de la curva logaritmica cuando RPM > 4000   // QUE SIGNIFICAN LOS NUMEROS MASON
+	double h = 3944.93482f; // la assimptota vertical de la curva logaritmica cuando RPM > 4000
 	double b = 8.034456f; // la base del logaritmo
 	double c = 260.0f; // el compression factor
 
