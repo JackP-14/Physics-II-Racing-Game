@@ -64,7 +64,12 @@ update_status ModulePhysics::PostUpdate()
 		return UPDATE_CONTINUE;
 	}
 
-	b2Vec2 mouse_position(PIXEL_TO_METERS(GetMouseX()), PIXEL_TO_METERS(GetMouseY()));
+	int camX = (int)App->renderer->camera.x;
+	int camY = (int)App->renderer->camera.y;
+
+
+
+	b2Vec2 mouse_position(PIXEL_TO_METERS(GetMouseX() - camX), PIXEL_TO_METERS(GetMouseY() - camY));
 	b2Body* body_clicked = NULL;
 
 	// Bonus code: this will iterate all objects in the world and draw the circles
@@ -80,11 +85,11 @@ update_status ModulePhysics::PostUpdate()
 				b2CircleShape* shape = (b2CircleShape*)f->GetShape();
 				b2Vec2 pos = f->GetBody()->GetPosition();
 
-				DrawCircle(METERS_TO_PIXELS(pos.x), METERS_TO_PIXELS(pos.y), (float)METERS_TO_PIXELS(shape->m_radius), Color{0, 0, 0, 128});
+				DrawCircle(METERS_TO_PIXELS(pos.x) + camX, METERS_TO_PIXELS(pos.y) + camY, (float)METERS_TO_PIXELS(shape->m_radius), Color{0, 0, 0, 128});
 
 				// Radius line to see the rotation
 				b2Vec2 edge = b->GetWorldPoint(b2Vec2(shape->m_radius, 0.0f));
-				DrawLine(METERS_TO_PIXELS(pos.x), METERS_TO_PIXELS(pos.y), METERS_TO_PIXELS(edge.x), METERS_TO_PIXELS(edge.y), WHITE);
+				DrawLine(METERS_TO_PIXELS(pos.x) + camX, METERS_TO_PIXELS(pos.y) + camY, METERS_TO_PIXELS(edge.x) + camX, METERS_TO_PIXELS(edge.y) + camY, WHITE);
 			}
 			break;
 
@@ -99,13 +104,13 @@ update_status ModulePhysics::PostUpdate()
 				{
 					v = b->GetWorldPoint(polygonShape->m_vertices[i]);
 					if(i > 0)
-						DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), RED);
+						DrawLine(METERS_TO_PIXELS(prev.x) + camX, METERS_TO_PIXELS(prev.y) + camY, METERS_TO_PIXELS(v.x) + camX, METERS_TO_PIXELS(v.y) + camY, RED);
 
 					prev = v;
 				}
 
 				v = b->GetWorldPoint(polygonShape->m_vertices[0]);
-				DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), RED);
+				DrawLine(METERS_TO_PIXELS(prev.x) + camX, METERS_TO_PIXELS(prev.y) + camY, METERS_TO_PIXELS(v.x) + camX, METERS_TO_PIXELS(v.y) + camY, RED);
 			}
 			break;
 
@@ -119,12 +124,12 @@ update_status ModulePhysics::PostUpdate()
 				{
 					v = b->GetWorldPoint(shape->m_vertices[i]);
 					if(i > 0)
-						DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), GREEN);
+						DrawLine(METERS_TO_PIXELS(prev.x) + camX, METERS_TO_PIXELS(prev.y) + camY, METERS_TO_PIXELS(v.x) + camX, METERS_TO_PIXELS(v.y) + camY, GREEN);
 					prev = v;
 				}
 
 				v = b->GetWorldPoint(shape->m_vertices[0]);
-				DrawLine(METERS_TO_PIXELS(prev.x), METERS_TO_PIXELS(prev.y), METERS_TO_PIXELS(v.x), METERS_TO_PIXELS(v.y), GREEN);
+				DrawLine(METERS_TO_PIXELS(prev.x) + camX, METERS_TO_PIXELS(prev.y) + camY, METERS_TO_PIXELS(v.x) + camX, METERS_TO_PIXELS(v.y) + camY, GREEN);
 			}
 			break;
 
@@ -136,7 +141,7 @@ update_status ModulePhysics::PostUpdate()
 
 				v1 = b->GetWorldPoint(shape->m_vertex1);
 				v2 = b->GetWorldPoint(shape->m_vertex2);
-				DrawLine(METERS_TO_PIXELS(v1.x), METERS_TO_PIXELS(v1.y), METERS_TO_PIXELS(v2.x), METERS_TO_PIXELS(v2.y), BLUE);
+				DrawLine(METERS_TO_PIXELS(v1.x) + camX, METERS_TO_PIXELS(v1.y) + camY, METERS_TO_PIXELS(v2.x) + camX, METERS_TO_PIXELS(v2.y) + camY, BLUE);
 			}
 			break;
 			}
@@ -172,7 +177,7 @@ update_status ModulePhysics::PostUpdate()
 
 		b2Vec2 anchor_a = mouse_joint->GetAnchorA(); // the target
 		b2Vec2 anchor_b = mouse_joint->GetAnchorB(); // the point of the body we clicked
-		DrawLine(METERS_TO_PIXELS(anchor_a.x), METERS_TO_PIXELS(anchor_a.y), METERS_TO_PIXELS(anchor_b.x), METERS_TO_PIXELS(anchor_b.y), RED);
+		DrawLine(METERS_TO_PIXELS(anchor_a.x) + camX, METERS_TO_PIXELS(anchor_a.y) + camY, METERS_TO_PIXELS(anchor_b.x), METERS_TO_PIXELS(anchor_b.y), RED);
 	}
 
 	// Mouse button released: destroy the joint
