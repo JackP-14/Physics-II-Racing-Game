@@ -64,24 +64,18 @@ void ModuleRender::SetBackgroundColor(Color color)
 }
 
 // Draw to screen
-bool ModuleRender::Draw(Texture2D texture, int x, int y, const Rectangle* section, double angle, int pivot_x, int pivot_y) const
+bool ModuleRender::Draw(Texture2D texture, int x, int y, const Rectangle* section, double angle, int pivot_x, int pivot_y, float scale) const
 {
 	bool ret = true;
 
-	float scale = 1.0f;
-    Vector2 position = { (float)x, (float)y };
-    Rectangle rect = { 0.f, 0.f, (float)texture.width, (float)texture.height };
+    Rectangle src = { 0.0f, 0.0f, (float)texture.width, (float)texture.height };
+    if (section != NULL) src = *section;
 
-    if (section != NULL) rect = *section;
+    Rectangle dest = { x + camera.x, y + camera.y, src.width * scale, src.height * scale };
 
-    position.x = (float)(x-pivot_x) * scale + camera.x;
-    position.y = (float)(y-pivot_y) * scale + camera.y;
+    Vector2 origin = { pivot_x * scale, pivot_y * scale };
 
-	rect.width *= scale;
-	rect.height *= scale;
-
-    DrawTextureRec(texture, rect, position, WHITE);
-
+    DrawTexturePro(texture, src, dest, origin, (float)angle, WHITE);
 	return ret;
 }
 

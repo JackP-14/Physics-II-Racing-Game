@@ -11,7 +11,24 @@
 
 class PhysBody;
 class ModulePhysics;
+class ModuleRender;
 class Car;
+
+class Background
+{
+public:
+	Background(ModuleRender* _renderer) { renderer = _renderer; }
+	bool Start();
+	bool Draw();
+	bool CleanUp();
+	Vector2 getPosition() {
+		return position;
+	}
+private:
+	ModuleRender* renderer;
+	Texture2D texture;
+	Vector2 position;
+};
 
 // Base class for everything in the scene that has a physics body
 class PhysicEntity
@@ -64,7 +81,11 @@ public:
 
 	Car* car;
 	std::vector<Car*> cars;
+private:
+	Background* background = nullptr;
 };
+
+
 
 class Car : public PhysicEntity
 {
@@ -101,7 +122,7 @@ private:
 	float resultantForce = 0;
 	float brakeForce = 15000.0f;
 
-	float driftFactor = 0.8;
+	//float driftFactor = 0.8;
 	bool drifting;
 
 	float turnSpeed = 1; // general steering velocity
