@@ -45,6 +45,8 @@ bool ModuleGame::Start()
 	player_centered_camera = true;
 	App->renderer->camera.x = App->renderer->camera.y = 0;
 
+	background = new Background(App->renderer);
+	if (!background->Start()) LOG("Could not load background");
 	//bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 
 	//// Sensor at the bottom of the screen
@@ -158,7 +160,9 @@ update_status ModuleGame::Update()
 	vec2f normal(0.0f, 0.0f);
 
 	// All draw functions ------------------------------------------------------
-
+	
+	if (background != NULL) background->Draw();
+	
 	if (car != NULL)
 		car->Update();
 
@@ -237,6 +241,24 @@ void ModuleGame::DestroyAllEntities()
 
 	bodies_to_destroy.clear();
 }
+
+
+bool Background::Start() {
+	texture = LoadTexture("Assets/background.png");
+	position = { 0.0f,0.0f };
+	return true;
+}
+bool Background::Draw() {
+	renderer->Draw(texture, (int)position.x, (int)position.y, NULL, 0, 0, 0, 5.0f);
+	return true;
+}
+bool Background::CleanUp() {
+	UnloadTexture(texture);
+	return true;
+}
+	//Texture2D texture;
+	//Vector2 position;
+
 
 Car::Car(ModulePhysics* physics, int _x, int _y)
 	: PhysicEntity(physics->CreateRectangle(_x, _y, METERS_TO_PIXELS(2), METERS_TO_PIXELS(1)))
