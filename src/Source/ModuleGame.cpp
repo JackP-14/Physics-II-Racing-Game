@@ -4,8 +4,11 @@
 #include "ModuleGame.h"
 #include "ModuleAudio.h"
 #include "ModulePhysics.h"
+#include "Background.h"
+
 
 #include <algorithm>
+using namespace std;
 
 inline float Lerp(float a, float b, float t)
 {
@@ -45,8 +48,9 @@ bool ModuleGame::Start()
 	player_centered_camera = true;
 	App->renderer->camera.x = App->renderer->camera.y = 0;
 
-	background = new Background(App->renderer);
+	background = new Background(App->renderer, App->physics);
 	if (!background->Start()) LOG("Could not load background");
+
 	//bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 
 	//// Sensor at the bottom of the screen
@@ -60,6 +64,7 @@ bool ModuleGame::Start()
 	car->carStaticFriction = App->physics->static_friction;
 
 	cars.push_back(car);
+	
 
 	return ret;
 }
@@ -78,6 +83,8 @@ bool ModuleGame::CleanUp()
 		car = NULL;
 	}
 	cars.clear();
+	
+	background->CleanUp();
 
 	return true;
 }
@@ -150,6 +157,14 @@ update_status ModuleGame::Update()
 	if (player_centered_camera) {
 		UpdateCamera();
 	}
+
+	//MAP EDITOR UPDATE
+
+	background->UpdateScale();
+	background->UpdateEditor();
+
+
+
 	// Prepare for raycast ------------------------------------------------------
 
 	vec2i mouse;
@@ -162,6 +177,8 @@ update_status ModuleGame::Update()
 	// All draw functions ------------------------------------------------------
 	
 	if (background != NULL) background->Draw();
+	
+	background->DrawEditor();
 	
 	if (car != NULL)
 		car->Update();
@@ -243,21 +260,6 @@ void ModuleGame::DestroyAllEntities()
 }
 
 
-bool Background::Start() {
-	texture = LoadTexture("Assets/background.png");
-	position = { 0.0f,0.0f };
-	return true;
-}
-bool Background::Draw() {
-	renderer->Draw(texture, (int)position.x, (int)position.y, NULL, 0, 0, 0, 5.0f);
-	return true;
-}
-bool Background::CleanUp() {
-	UnloadTexture(texture);
-	return true;
-}
-	//Texture2D texture;
-	//Vector2 position;
 
 
 Car::Car(ModulePhysics* physics, int _x, int _y)
