@@ -116,20 +116,20 @@ private:
 
 	b2Vec2 ogOfCoor = { 0.0f, 0.0f };
 
-	float angle;
+	float angle = 0.0f;
 	b2Vec2 forwardDirection;
 
 	float resultantForce = 0;
 	float brakeForce = 15000.0f;
 
 	//float driftFactor = 0.8;
-	bool drifting;
+	bool drifting = false;
 
 	float turnSpeed = 1; // general steering velocity
 	float maxSteerSpeed = 3; // the fastest steering velocity the car can take. cuanto más bajo, mejor tomará la curva
 
 	float clutch = 1;
-	float throttle;
+	float throttle = 0.0f;
 	std::pair<float, float> gears[7] = {
 		{0.0f, 0.0f},   // punto muerto
 		{3.6f, 3.5f},   // primera
@@ -146,5 +146,5 @@ private:
 
 	float wheelDiameter = 0.67f; // os juro que no me lo he inventado
 
-	float wheelRpm;
+	float wheelRpm = 0.0f;
 };

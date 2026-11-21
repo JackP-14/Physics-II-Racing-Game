@@ -58,6 +58,7 @@ bool ModuleGame::Start()
 	car->body->body->ResetMassData();
 	
 	car->carStaticFriction = App->physics->static_friction;
+	car->carDynamicFriction = App->physics->dynamic_friction;
 
 	cars.push_back(car);
 
