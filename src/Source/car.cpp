@@ -33,11 +33,9 @@ void Car::Update()
 	angle = body->body->GetAngle();
 	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
 
-	if (IsKeyDown(KEY_SPACE)) clutch = Lerp(clutch, 0, GetFrameTime() * 4);
+	if (IsKeyDown(KEY_SPACE)) clutch = 0;
 	else clutch = Lerp(clutch, 1, GetFrameTime() * 4);
 	ShiftGear();
-
-	ResolveLateralForce();
 
 	int steer = 0;
 	if (IsKeyDown(KEY_A)) steer -= 1;
@@ -45,19 +43,18 @@ void Car::Update()
 	ApplySteering(steer);
 
 	float throttleTarget = IsKeyDown(KEY_W) ? 1.0f : 0.0f;
-	throttle = Lerp(throttle, throttleTarget, GetFrameTime() * 5.0f);
-	UpdateRpm();
+	gasInput = Lerp(gasInput, throttleTarget, GetFrameTime() * 5.0f);
+	braking = IsKeyDown(KEY_S);
 	ResolveForces();
 
-	if (IsKeyDown(KEY_S))
-	{
-		Brake();
-	}
+	
 
-	TraceLog(LOG_INFO, "FORCE: %f", CalculateForce());
+	TraceLog(LOG_INFO, "FORCE: %f", resultantForce);
+	TraceLog(LOG_INFO, "KM/H: %f", body->body->GetLinearVelocity().Length() * 3.6f);
 	TraceLog(LOG_INFO, "RPM: %f", rpm);
 	TraceLog(LOG_INFO, "GEAR: %d", currentGear);
 	TraceLog(LOG_INFO, "Clutch: %f", clutch);
+	TraceLog(LOG_INFO, "Throttle: %f", gasInput);
 
 }
 
@@ -71,84 +68,87 @@ float Car::GetResultantForce()
 	return resultantForce;
 }
 
-float Car::CalculateForce()
+float Car::CalculateTorque()
 {
-	if (clutch < 0.1f) return 0.0f;
+	float torque = 0;
+	float dt = GetFrameTime();
 
-	float wheelRadius = wheelDiameter / 2.0f;
-	float ratio = gears[currentGear].first * gears[currentGear].second;
+	if (clutch < 0.1f)
+	{
+		rpm = Lerp(rpm, fmaxf(idleRpm, redLine * gasInput) + GetRandomValue(-50, 50), dt);
+	}
+	else
+	{
+		float vLong = b2Dot(body->body->GetLinearVelocity(), forwardDirection);
+		wheelRpm = fabsf(vLong) / (wheelDiameter * 0.5f) * 60.0f / (2.0f * PI);
+		float engineFromWheels = wheelRpm * gearRatios[currentGear] * differentialRatio;
+		rpm = Lerp(rpm, fmaxf(idleRpm - 100, engineFromWheels), dt * 3);
 
-	float torque = (EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm) * ratio * clutch * 1.3558f;
-	return torque / wheelRadius;
+		float engineTorque = EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm * 1.3558f; 
+		float engineBrake = 0.01f * rpm * fmaxf(-1.0f, fminf(vLong, 1.0f));                 
+		torque = (gasInput * engineTorque - (1.0f - gasInput) * engineBrake) * gearRatios[currentGear] * differentialRatio * clutch;
+	}
+	return torque;
 }
 
 void Car::ResolveForces()
 {
 	b2Body* b = body->body;
+	float mass = b->GetMass();
+	float wheelBaseLongitude = distFront + distRear;
+	float weight = mass * GRAVITY_Z;
 
-	resultantForce = CalculateForce() * 2; // calculate force es de cada rueda
+	// load per axle (weight transfer)
+	float Nf = fmaxf(weight * distRear / wheelBaseLongitude - mass * longAccel * cgHeight / wheelBaseLongitude, 0.0f);
+	float Nr = fmaxf(weight * distFront / wheelBaseLongitude + mass * longAccel * cgHeight / wheelBaseLongitude, 0.0f);
 
-	// CHANGE FORCE WITH THE CALCULATIONS
-	b->ApplyForce(b2Vec2(forwardDirection.x * resultantForce, forwardDirection.y * resultantForce), b->GetWorldCenter(), true);
+	// velocity of each axle in the car's axes (x forward, y right)
+	b2Vec2 velFrontAxle = b->GetLocalVector(b->GetLinearVelocityFromLocalPoint(b2Vec2(distFront, 0)));
+	b2Vec2 velRearAxle = b->GetLocalVector(b->GetLinearVelocityFromLocalPoint(b2Vec2(-distRear, 0)));
+	float cosSteerAngle = cosf(steerAngle), sinSteerAngle = sinf(steerAngle);
+	float vfLong = velFrontAxle.x * cosSteerAngle + velFrontAxle.y * sinSteerAngle;
+	float vfLat = -velFrontAxle.x * sinSteerAngle + velFrontAxle.y * cosSteerAngle;
 
-	TraceLog(LOG_INFO, "VEL: %f", b->GetLinearVelocityFromLocalPoint(ogOfCoor));
+	// longitudinal: engine at the rear, brake force split between axles, limited by grip
+	float velLongitudinal = velRearAxle.x;
+	float signDirection = (fabsf(velLongitudinal) < 0.1f) ? 0.0f : (velLongitudinal > 0.0f ? 1.0f : -1.0f);
+	float brake = braking ? fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT) : 0.0f;
+	float forceForwardFront = -signDirection * brake * brakeBias;
+	float forceForwardRear = CalculateTorque() / (wheelDiameter * 0.5f) - signDirection * brake * (1.0f - brakeBias);
+	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * Nr;
+	forceForwardFront = fmaxf(-maxGripForce, fminf(forceForwardFront, maxGripForce));
+	forceForwardRear = fmaxf(-maxGripForceRearAxle, fminf(forceForwardRear, maxGripForceRearAxle));
+
+	// lateral: slip angle + friction circle
+	float alphaF = atan2f(vfLat, fmaxf(fabsf(vfLong), 1.0f));
+	float alphaR = atan2f(velRearAxle.y, fmaxf(fabsf(velRearAxle.x), 1.0f));
+	float forceLateralFront = TireLateral(alphaF, vfLat, mass * distRear / wheelBaseLongitude, sqrtf(fmaxf(maxGripForce * maxGripForce - forceForwardFront * forceForwardFront, 0.0f)));
+	float forceLateralRear = TireLateral(alphaR, velRearAxle.y, mass * distFront / wheelBaseLongitude, sqrtf(fmaxf(maxGripForceRearAxle * maxGripForceRearAxle - forceForwardRear * forceForwardRear, 0.0f)));
+	drifting = fabsf(alphaR) > 0.17f;
+
+	// apply at each axle (this is what makes the car turn)
+	b2Vec2 fFront(forceForwardFront * cosSteerAngle - forceLateralFront * sinSteerAngle, forceForwardFront * sinSteerAngle + forceLateralFront * cosSteerAngle);
+	b2Vec2 fRear(forceForwardRear, forceLateralRear);
+	b->ApplyForce(b->GetWorldVector(fFront), b->GetWorldPoint(b2Vec2(distFront, 0)), true);
+	b->ApplyForce(b->GetWorldVector(fRear), b->GetWorldPoint(b2Vec2(-distRear, 0)), true);
+
+	// aerodynamic drag
+	b2Vec2 v = b->GetLinearVelocity();
+	b->ApplyForceToCenter(-dragCoeff * v.Length() * v, true);
+
+	// for ApplyFriction (ModuleGame) and weight transfer
+	resultantForce = forceForwardFront + forceForwardRear;
+	float forwardAcceleration = (fFront.x + fRear.x - dragCoeff * v.Length() * velLongitudinal) / mass;
+	longAccel = Lerp(longAccel, forwardAcceleration, GetFrameTime() * 8.0f);
 }
 
 void Car::ApplySteering(int direction)
 {
-	b2Body* b = body->body;
-	b2Vec2 vel = b->GetLinearVelocity();
-	float speed = Module(vel);
-
-	if (speed >= 0.13f) // if the car doesnt go faster than this, it wont turn
-	{
-		float speedFactor = fminf(speed / maxSteerSpeed, 1.0f);
-		float target = direction * turnSpeed * speedFactor;
-		float diff = target - b->GetAngularVelocity();
-		diff *= fminf(1.0f, 10.0f * GetFrameTime());
-		b->ApplyAngularImpulse(b->GetInertia() * diff, true);
-	}
-}
-
-void Car::ResolveLateralForce()
-{
-	b2Body* b = body->body;
-
-	b2Vec2 right = b->GetWorldVector(b2Vec2(0, 1));
-	float lateralSpeed = b2Dot(right, b->GetLinearVelocity());
-
-	float N = b->GetMass() * GRAVITY_Z;
-	float muS = carStaticFriction;
-	float muK = carDynamicFriction;
-
-	float needed = b->GetMass() * fabsf(lateralSpeed);
-	float maxGrip = muS * N * PHYSICS_DT;
-
-	float impulse;
-	if (needed <= maxGrip)
-	{
-		impulse = needed;
-		drifting = false;
-	}
-	else
-	{
-		impulse = fminf(needed, muK * N * PHYSICS_DT);
-		drifting = true;
-	}
-
-	float sign = (lateralSpeed > 0.0f) ? -1.0f : 1.0f;
-	b->ApplyLinearImpulseToCenter(b2Vec2(sign * impulse * right.x, sign * impulse * right.y), true);
-}
-
-void Car::Brake()
-{
-	b2Body* b = body->body;
-	float forwardSpeed = b2Dot(b->GetLinearVelocity(), forwardDirection);
-
-	if (fabsf(forwardSpeed) > 0.1f)
-	{
-		b->ApplyForce(b2Vec2(-forwardDirection.x * brakeForce, -forwardDirection.y * brakeForce), b->GetWorldCenter(), true);
-	}
+	float v = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
+	float L = distFront + distRear;
+	float limit = fminf(maxSteerAngle, 1.2f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
+	steerInput = Lerp(steerInput, (float)direction, GetFrameTime() * 6.0f);
+	steerAngle = steerInput * limit;
 }
 
 void Car::ShiftGear()
@@ -182,23 +182,10 @@ float Car::EvaluateCurve(float rpm)
 	}
 }
 
-void Car::UpdateRpm()
+float Car::TireLateral(float alpha, float vLat, float axleMass, float maxF)
 {
-	float wheelRadius = wheelDiameter / 2.0f;
-	float dt = GetFrameTime();
-
-	float speed = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
-	wheelRpm = speed / wheelRadius * 60.0f / (2.0f * PI);
-
-	if (clutch < 0.1f)
-	{
-		float jitter = (throttle < 0.05f) ? GetRandomValue(-50, 50) : 0.0f;
-		float target = idleRpm + jitter + throttle * (redLine - idleRpm);
-		rpm = Lerp(rpm, target, dt * 2.0f);
-	}
-	else
-	{
-		float engineRpm = idleRpm + throttle * (redLine - idleRpm);
-		rpm = Lerp(rpm, engineRpm, dt * 3.0f);
-	}
+	float f = maxF * sinf(1.5f * atanf(10.0f * alpha));          // pico a ~10°, cae al ~70% al deslizar
+	float stable = 0.5f * axleMass * fabsf(vLat) / PHYSICS_DT;   // evita oscilar a baja velocidad
+	return -fmaxf(-stable, fminf(f, stable));
 }
+
