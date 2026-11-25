@@ -94,52 +94,52 @@ float Car::CalculateTorque()
 void Car::ResolveForces()
 {
 	b2Body* b = body->body;
-	float m = b->GetMass();
-	float L = distFront + distRear;
-	float W = m * GRAVITY_Z;
+	float mass = b->GetMass();
+	float wheelBaseLongitude = distFront + distRear;
+	float weight = mass * GRAVITY_Z;
 
-	// carga por eje (transferencia de peso)
-	float Nf = fmaxf(W * distRear / L - m * longAccel * cgHeight / L, 0.0f);
-	float Nr = fmaxf(W * distFront / L + m * longAccel * cgHeight / L, 0.0f);
+	// load per axle (weight transfer)
+	float Nf = fmaxf(weight * distRear / wheelBaseLongitude - mass * longAccel * cgHeight / wheelBaseLongitude, 0.0f);
+	float Nr = fmaxf(weight * distFront / wheelBaseLongitude + mass * longAccel * cgHeight / wheelBaseLongitude, 0.0f);
 
-	// velocidad de cada eje en ejes del coche (x delante, y derecha)
-	b2Vec2 vF = b->GetLocalVector(b->GetLinearVelocityFromLocalPoint(b2Vec2(distFront, 0)));
-	b2Vec2 vR = b->GetLocalVector(b->GetLinearVelocityFromLocalPoint(b2Vec2(-distRear, 0)));
-	float cs = cosf(steerAngle), sn = sinf(steerAngle);
-	float vfLong = vF.x * cs + vF.y * sn;   // en ejes de la rueda delantera
-	float vfLat = -vF.x * sn + vF.y * cs;
+	// velocity of each axle in the car's axes (x forward, y right)
+	b2Vec2 velFrontAxle = b->GetLocalVector(b->GetLinearVelocityFromLocalPoint(b2Vec2(distFront, 0)));
+	b2Vec2 velRearAxle = b->GetLocalVector(b->GetLinearVelocityFromLocalPoint(b2Vec2(-distRear, 0)));
+	float cosSteerAngle = cosf(steerAngle), sinSteerAngle = sinf(steerAngle);
+	float vfLong = velFrontAxle.x * cosSteerAngle + velFrontAxle.y * sinSteerAngle;
+	float vfLat = -velFrontAxle.x * sinSteerAngle + velFrontAxle.y * cosSteerAngle;
 
-	// longitudinal: motor atrás, freno repartido, limitado por agarre
-	float vLong = vR.x;
-	float sgn = (fabsf(vLong) < 0.1f) ? 0.0f : (vLong > 0.0f ? 1.0f : -1.0f);
-	float brake = braking ? fminf(brakeForce, m * fabsf(vLong) / PHYSICS_DT) : 0.0f;
-	float FxF = -sgn * brake * brakeBias;
-	float FxR = CalculateTorque() / (wheelDiameter * 0.5f) - sgn * brake * (1.0f - brakeBias);
-	float limF = tireMu * Nf, limR = tireMu * Nr;
-	FxF = fmaxf(-limF, fminf(FxF, limF));
-	FxR = fmaxf(-limR, fminf(FxR, limR));
+	// longitudinal: engine at the rear, brake force split between axles, limited by grip
+	float velLongitudinal = velRearAxle.x;
+	float signDirection = (fabsf(velLongitudinal) < 0.1f) ? 0.0f : (velLongitudinal > 0.0f ? 1.0f : -1.0f);
+	float brake = braking ? fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT) : 0.0f;
+	float forceForwardFront = -signDirection * brake * brakeBias;
+	float forceForwardRear = CalculateTorque() / (wheelDiameter * 0.5f) - signDirection * brake * (1.0f - brakeBias);
+	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * Nr;
+	forceForwardFront = fmaxf(-maxGripForce, fminf(forceForwardFront, maxGripForce));
+	forceForwardRear = fmaxf(-maxGripForceRearAxle, fminf(forceForwardRear, maxGripForceRearAxle));
 
-	// lateral: ángulo de deslizamiento + círculo de fricción
+	// lateral: slip angle + friction circle
 	float alphaF = atan2f(vfLat, fmaxf(fabsf(vfLong), 1.0f));
-	float alphaR = atan2f(vR.y, fmaxf(fabsf(vR.x), 1.0f));
-	float FyF = TireLateral(alphaF, vfLat, m * distRear / L, sqrtf(fmaxf(limF * limF - FxF * FxF, 0.0f)));
-	float FyR = TireLateral(alphaR, vR.y, m * distFront / L, sqrtf(fmaxf(limR * limR - FxR * FxR, 0.0f)));
+	float alphaR = atan2f(velRearAxle.y, fmaxf(fabsf(velRearAxle.x), 1.0f));
+	float forceLateralFront = TireLateral(alphaF, vfLat, mass * distRear / wheelBaseLongitude, sqrtf(fmaxf(maxGripForce * maxGripForce - forceForwardFront * forceForwardFront, 0.0f)));
+	float forceLateralRear = TireLateral(alphaR, velRearAxle.y, mass * distFront / wheelBaseLongitude, sqrtf(fmaxf(maxGripForceRearAxle * maxGripForceRearAxle - forceForwardRear * forceForwardRear, 0.0f)));
 	drifting = fabsf(alphaR) > 0.17f;
 
-	// aplicar en cada eje (esto genera el giro)
-	b2Vec2 fFront(FxF * cs - FyF * sn, FxF * sn + FyF * cs);
-	b2Vec2 fRear(FxR, FyR);
+	// apply at each axle (this is what makes the car turn)
+	b2Vec2 fFront(forceForwardFront * cosSteerAngle - forceLateralFront * sinSteerAngle, forceForwardFront * sinSteerAngle + forceLateralFront * cosSteerAngle);
+	b2Vec2 fRear(forceForwardRear, forceLateralRear);
 	b->ApplyForce(b->GetWorldVector(fFront), b->GetWorldPoint(b2Vec2(distFront, 0)), true);
 	b->ApplyForce(b->GetWorldVector(fRear), b->GetWorldPoint(b2Vec2(-distRear, 0)), true);
 
-	// drag aerodinámico
+	// aerodynamic drag
 	b2Vec2 v = b->GetLinearVelocity();
 	b->ApplyForceToCenter(-dragCoeff * v.Length() * v, true);
 
-	// para ApplyFriction (ModuleGame) y la transferencia de peso
-	resultantForce = FxF + FxR;
-	float ax = (fFront.x + fRear.x - dragCoeff * v.Length() * vLong) / m;
-	longAccel = Lerp(longAccel, ax, GetFrameTime() * 8.0f);
+	// for ApplyFriction (ModuleGame) and weight transfer
+	resultantForce = forceForwardFront + forceForwardRear;
+	float forwardAcceleration = (fFront.x + fRear.x - dragCoeff * v.Length() * velLongitudinal) / mass;
+	longAccel = Lerp(longAccel, forwardAcceleration, GetFrameTime() * 8.0f);
 }
 
 void Car::ApplySteering(int direction)
