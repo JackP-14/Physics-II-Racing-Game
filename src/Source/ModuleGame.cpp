@@ -47,10 +47,8 @@ bool ModuleGame::Start()
 	//sensor->listener = this;
 
 	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
-	car->body->body->GetFixtureList()->SetDensity(750.0f); // masa del coche
+	car->body->body->GetFixtureList()->SetDensity(187.5f); // masa del coche
 	car->body->body->ResetMassData();
-	
-	car->carStaticFriction = App->physics->static_friction;
 
 	cars.push_back(car);
 	
@@ -102,10 +100,8 @@ update_status ModuleGame::Update()
 	}
 	bodies_to_destroy.clear();
 
-	// Top view balls ------------------------------------------------------
-
-	// TODO 1: Every second, create a ball at the left of the screen, at a random height
-	// Destroy it after 10 seconds
+	if (car != NULL)
+		car->Update();
 
 	for (Car* c : cars)
 	{
@@ -169,8 +165,6 @@ update_status ModuleGame::Update()
 	
 	background->DrawEditor();
 	
-	if (car != NULL)
-		car->Update();
 
 	for (PhysicEntity* entity : entities)
 	{

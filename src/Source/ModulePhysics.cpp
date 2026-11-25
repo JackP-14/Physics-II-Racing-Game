@@ -14,8 +14,8 @@ ModulePhysics::ModulePhysics(Application* app, bool start_enabled) : Module(app,
 	mouse_joint = NULL;
 	debug = true;
 
-	static_friction = 0.8f;
-	dynamic_friction = 0.4f;
+	static_friction = 0.02f;
+	dynamic_friction = 0.015f;
 }
 
 // Destructor
