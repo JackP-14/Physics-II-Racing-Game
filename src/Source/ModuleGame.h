@@ -2,33 +2,21 @@
 
 #include "Globals.h"
 #include "Module.h"
+#include "Background.h"
 #include "box2d/box2d.h" 
 
 #include "p2Point.h"
 
 #include "raylib.h"
 #include <vector>
+using namespace std;
 
 class PhysBody;
 class ModulePhysics;
 class ModuleRender;
 class Car;
 
-class Background
-{
-public:
-	Background(ModuleRender* _renderer) { renderer = _renderer; }
-	bool Start();
-	bool Draw();
-	bool CleanUp();
-	Vector2 getPosition() {
-		return position;
-	}
-private:
-	ModuleRender* renderer;
-	Texture2D texture;
-	Vector2 position;
-};
+
 
 // Base class for everything in the scene that has a physics body
 class PhysicEntity

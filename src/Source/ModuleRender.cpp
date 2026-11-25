@@ -89,3 +89,9 @@ bool ModuleRender::DrawText(const char * text, int x, int y, Font font, int spac
 
     return ret;
 }
+void ModuleRender::DrawLineWorld(Vector2 pointA, Vector2 pointB, Color color) const {
+    DrawLineV({ pointA.x + camera.x, pointA.y + camera.y }, { pointB.x + camera.x, pointB.y + camera.y }, color);
+}
+void ModuleRender::DrawPointWorld(Vector2 point, float radius, Color color) const {
+    DrawCircleV({ point.x + camera.x, point.y + camera.y }, radius, color);
+}

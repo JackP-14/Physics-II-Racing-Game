@@ -19,6 +19,8 @@ public:
     void SetBackgroundColor(Color color);
 	bool Draw(Texture2D texture, int x, int y, const Rectangle* section = NULL, double angle = 0, int pivot_x = 0, int pivot_y = 0, float scale = 1.0f) const;
     bool DrawText(const char* text, int x, int y, Font font, int spacing, Color tint) const;
+	void DrawLineWorld(Vector2 pointA, Vector2 pointB, Color color) const;
+	void DrawPointWorld(Vector2 point, float radius, Color color) const;
 
 public:
 
