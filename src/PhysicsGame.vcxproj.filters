@@ -31,6 +31,9 @@
     <ClCompile Include="Source\Background.cpp">
       <Filter>Sources</Filter>
     </ClCompile>
+    <ClCompile Include="Source\car.cpp">
+      <Filter>Sources</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source/p2Point.h">
@@ -64,6 +67,12 @@
       <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="Source\Background.h">
+      <Filter>Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\car.h">
+      <Filter>Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\entity.h">
       <Filter>Headers</Filter>
     </ClInclude>
   </ItemGroup>
