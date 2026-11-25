@@ -10,10 +10,11 @@
 #include <algorithm>
 using namespace std;
 
-inline float Lerp(float a, float b, float t)
+float Lerp(float a, float b, float t)
 {
-	return a + (b - a) * t;
+	return a + t * (b - a);
 }
+
 
 inline float Module(b2Vec2 vector)
 {
@@ -272,8 +273,8 @@ void Car::Update()
 	angle = body->body->GetAngle();
 	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
 
-	if (IsKeyDown(KEY_SPACE)) clutch = 0;
-	else clutch = Lerp(clutch, 1, GetFrameTime());
+	if (IsKeyDown(KEY_SPACE)) clutch = Lerp(clutch, 0, GetFrameTime() * 4);
+	else clutch = Lerp(clutch, 1, GetFrameTime() * 4);
 	ShiftGear();
 
 	ResolveLateralForce();
@@ -296,6 +297,7 @@ void Car::Update()
 	TraceLog(LOG_INFO, "FORCE: %f", CalculateForce());
 	TraceLog(LOG_INFO, "RPM: %f", rpm);
 	TraceLog(LOG_INFO, "GEAR: %d", currentGear);
+	TraceLog(LOG_INFO, "Clutch: %f", clutch);
 	
 }
 
@@ -396,6 +398,7 @@ void Car::ShiftGear()
 		if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) currentGear++;
 		if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) currentGear--;
 		if (currentGear < 0) currentGear = 0;
+		if (currentGear > 6) currentGear = 6;
 	}
 }
 
@@ -439,12 +442,3 @@ void Car::UpdateRpm()
 		rpm = Lerp(rpm, engineRpm, dt * 3.0f);
 	}
 }
-
-
-
-
-
-
-	
-
-
