@@ -39,10 +39,10 @@ private:
 
 	float clutch = 1;
 	
-	float gearRatios[7] = { 0.0f, 3.6f, 2.6f, 1.9f, 1.4f, 1.0f, 0.75f };
+	float gearRatios[8] = {-3.6f, 0.0f, 3.6f, 2.6f, 1.9f, 1.4f, 1.0f, 0.75f };
 	float differentialRatio = 3.9f;
 	
-	int currentGear = 0;
+	int currentGear = 1;
 	float rpm = 1000;
 	float idleRpm = 1000;
 	float redLine = 7000;

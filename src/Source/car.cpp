@@ -52,7 +52,7 @@ void Car::Update()
 	TraceLog(LOG_INFO, "FORCE: %f", resultantForce);
 	TraceLog(LOG_INFO, "KM/H: %f", body->body->GetLinearVelocity().Length() * 3.6f);
 	TraceLog(LOG_INFO, "RPM: %f", rpm);
-	TraceLog(LOG_INFO, "GEAR: %d", currentGear);
+	TraceLog(LOG_INFO, "GEAR: %d", currentGear - 1);
 	TraceLog(LOG_INFO, "Clutch: %f", clutch);
 	TraceLog(LOG_INFO, "Throttle: %f", gasInput);
 
@@ -124,7 +124,7 @@ void Car::ResolveForces()
 	float alphaR = atan2f(velRearAxle.y, fmaxf(fabsf(velRearAxle.x), 1.0f));
 	float forceLateralFront = TireLateral(alphaF, vfLat, mass * distRear / wheelBaseLongitude, sqrtf(fmaxf(maxGripForce * maxGripForce - forceForwardFront * forceForwardFront, 0.0f)));
 	float forceLateralRear = TireLateral(alphaR, velRearAxle.y, mass * distFront / wheelBaseLongitude, sqrtf(fmaxf(maxGripForceRearAxle * maxGripForceRearAxle - forceForwardRear * forceForwardRear, 0.0f)));
-	drifting = fabsf(alphaR) > 0.17f;
+	drifting = fabsf(alphaR) > 0.50f;
 
 	// apply at each axle (this is what makes the car turn)
 	b2Vec2 fFront(forceForwardFront * cosSteerAngle - forceLateralFront * sinSteerAngle, forceForwardFront * sinSteerAngle + forceLateralFront * cosSteerAngle);
@@ -158,7 +158,7 @@ void Car::ShiftGear()
 		if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) currentGear++;
 		if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) currentGear--;
 		if (currentGear < 0) currentGear = 0;
-		if (currentGear > 6) currentGear = 6;
+		if (currentGear > 7) currentGear = 7;
 	}
 }
 
