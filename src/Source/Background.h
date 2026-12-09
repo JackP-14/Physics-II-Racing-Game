@@ -45,7 +45,7 @@ private:
 	ModulePhysics* physics;
 	Texture2D texture;
 	Vector2 position;
-	float MapScale = 1.0f;
+	float MapScale = 0.5f;
 
 	//variables for Loading/Saving Creating/destroyng the chain colliders list
 	vector<vector<Vector2>> Walls;

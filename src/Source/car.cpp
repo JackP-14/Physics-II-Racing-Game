@@ -14,7 +14,7 @@ float Lerp(float a, float b, float t)
 }
 
 
-inline float Module(b2Vec2 vector)
+inline float ModuleN(b2Vec2 vector)
 {
 	float x = vector.x * vector.x;
 	float y = vector.y * vector.y;
@@ -24,7 +24,7 @@ inline float Module(b2Vec2 vector)
 
 
 Car::Car(ModulePhysics* physics, int _x, int _y)
-	: PhysicEntity(physics->CreateRectangle(_x, _y, METERS_TO_PIXELS(2), METERS_TO_PIXELS(1)))
+	: PhysicEntity(physics->CreateRectangle(_x, _y, METERS_TO_PIXELS(0.5), METERS_TO_PIXELS(0.2)))
 {
 }
 
