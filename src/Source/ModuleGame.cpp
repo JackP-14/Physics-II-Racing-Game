@@ -47,8 +47,6 @@ bool ModuleGame::Start()
 	//sensor->listener = this;
 
 	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
-	car->body->body->GetFixtureList()->SetDensity(187.5f); // masa del coche
-	car->body->body->ResetMassData();
 
 	cars.push_back(car);
 	

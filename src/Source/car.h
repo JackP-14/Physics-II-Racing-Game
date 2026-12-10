@@ -27,8 +27,8 @@ public:
 	float TireLateral(float alpha, float vLat, float axleMass, float maxF);
 
 private:
-	//float mass = 1500.0f;
-	float motorPower = 250;
+	float mass = 150.0f;
+	float motorPower = 10;
 
 	b2Vec2 ogOfCoor = { 0.0f, 0.0f };
 
@@ -49,9 +49,11 @@ private:
 
 	float wheelDiameter = 0.67f; // os juro que no me lo he inventado
 
-	float distFront = 1.3f, distRear = 1.4f, cgHeight = 0.5f;
-	float tireMu = 1.0f, dragCoeff = 0.4f, maxSteerAngle = 0.5f;
+	float distFront = 1.4f, distRear = 1.3f, cgHeight = 0.5f;
+	float tireMu = 1.3f, dragCoeff = 1.0f, maxSteerAngle = 0.5f;
 	float steerAngle = 0, steerInput = 0, longAccel = 0;
 	float gasInput = 0, wheelRpm = 0, angle = 0;
 	bool braking = false, drifting = false;
+
+	float tractionLimit = 0.5f; //Maximum % of rear grip used on accelerating, reserved for turning
 };

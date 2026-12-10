@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#define CAR_SCALE 0.15f
 float Lerp(float a, float b, float t)
 {
 	return a + t * (b - a);
@@ -24,8 +25,13 @@ inline float Module(b2Vec2 vector)
 
 
 Car::Car(ModulePhysics* physics, int _x, int _y)
-	: PhysicEntity(physics->CreateRectangle(_x, _y, METERS_TO_PIXELS(2), METERS_TO_PIXELS(1)))
+	: PhysicEntity(physics->CreateRectangle(_x, _y, METERS_TO_PIXELS(2* CAR_SCALE), METERS_TO_PIXELS(1* CAR_SCALE)))
 {
+	b2MassData md;
+	md.mass = mass;                         
+	md.center = b2Vec2(0.0f, 0.0f);
+	md.I = mass * distFront * distRear;
+	body->body->SetMassData(&md);
 }
 
 void Car::Update()
@@ -113,9 +119,14 @@ void Car::ResolveForces()
 	float velLongitudinal = velRearAxle.x;
 	float signDirection = (fabsf(velLongitudinal) < 0.1f) ? 0.0f : (velLongitudinal > 0.0f ? 1.0f : -1.0f);
 	float brake = braking ? fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT) : 0.0f;
+	
+	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * 1.03f * Nr;
 	float forceForwardFront = -signDirection * brake * brakeBias;
-	float forceForwardRear = CalculateTorque() / (wheelDiameter * 0.5f) - signDirection * brake * (1.0f - brakeBias);
-	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * Nr;
+	float driveForce = CalculateTorque() / (wheelDiameter * 0.5f);
+	float driveCap = tractionLimit * maxGripForceRearAxle;
+	driveForce = fmaxf(-driveCap, fminf(driveForce, driveCap));
+
+	float forceForwardRear = driveForce - signDirection * brake * (1.0f - brakeBias);
 	forceForwardFront = fmaxf(-maxGripForce, fminf(forceForwardFront, maxGripForce));
 	forceForwardRear = fmaxf(-maxGripForceRearAxle, fminf(forceForwardRear, maxGripForceRearAxle));
 
@@ -140,14 +151,16 @@ void Car::ResolveForces()
 	resultantForce = forceForwardFront + forceForwardRear;
 	float forwardAcceleration = (fFront.x + fRear.x - dragCoeff * v.Length() * velLongitudinal) / mass;
 	longAccel = Lerp(longAccel, forwardAcceleration, GetFrameTime() * 8.0f);
+
+	TraceLog(LOG_INFO, "rear drive/grip: %f", fabsf(forceForwardRear) / maxGripForceRearAxle); //shows how much of the grip force is spent on forward acceleration
 }
 
 void Car::ApplySteering(int direction)
 {
 	float v = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
 	float L = distFront + distRear;
-	float limit = fminf(maxSteerAngle, 1.2f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
-	steerInput = Lerp(steerInput, (float)direction, GetFrameTime() * 6.0f);
+	float limit = fminf(maxSteerAngle, 2.5f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
+	steerInput = Lerp(steerInput, (float)direction, GetFrameTime() * 10.0f);
 	steerAngle = steerInput * limit;
 }
 
@@ -184,7 +197,7 @@ float Car::EvaluateCurve(float rpm)
 
 float Car::TireLateral(float alpha, float vLat, float axleMass, float maxF)
 {
-	float f = maxF * sinf(1.5f * atanf(10.0f * alpha));          // pico a ~10°, cae al ~70% al deslizar
+	float f = maxF * sinf(1.2f * atanf(10.0f * alpha));          // pico a ~10°, cae al ~70% al deslizar
 	float stable = 0.5f * axleMass * fabsf(vLat) / PHYSICS_DT;   // evita oscilar a baja velocidad
 	return -fmaxf(-stable, fminf(f, stable));
 }
