@@ -28,7 +28,7 @@ public:
 
 private:
 	float mass = 150.0f;
-	float motorPower = 10;
+	float motorPower = 100;
 
 	b2Vec2 ogOfCoor = { 0.0f, 0.0f };
 
