@@ -72,14 +72,20 @@ void Car::Update()
 	}
 	ShiftGear();
 
-	int steer = 0;
-	if (IsKeyDown(KEY_A)) steer -= 1;
-	if (IsKeyDown(KEY_D)) steer += 1;
+	float steer = 0.0f;
+	if (IsKeyDown(KEY_A)) steer -= 1.0f;
+	if (IsKeyDown(KEY_D)) steer += 1.0f;
 	if (IsGamepadAvailable(PAD))
 	{
-		if (IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) steer -= 1;
-		if (IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) steer += 1;
+		if (IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) steer -= 1.0f;
+		if (IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) steer += 1.0f;
+
+		float sx = GetGamepadAxisMovement(PAD, GAMEPAD_AXIS_LEFT_X);
+		if (fabsf(sx) < 0.1f) sx = 0.0f;
+		else sx = (sx - copysignf(0.1f, sx)) / 0.9f;
+		steer += sx;
 	}
+	steer = fmaxf(-1.0f, fminf(steer, 1.0f));
 	ApplySteering(steer);
 
 	if (autoGearbox && currentGear == 0) std::swap(gasPedal, brakePedal);
@@ -187,11 +193,11 @@ void Car::ResolveForces()
 	longAccel = Lerp(longAccel, forwardAcceleration, PHYSICS_DT * 8.0f);
 }
 
-void Car::ApplySteering(int direction)
+void Car::ApplySteering(float direction)
 {
 	float v = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
 	float L = distFront + distRear;
-	float limit = fminf(maxSteerAngle, 0.7f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
+	float limit = fminf(maxSteerAngle, 1.2f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
 	steerInput = Lerp(steerInput, (float)direction, PHYSICS_DT * 14.0f);
 	steerAngle = steerInput * limit;
 }
