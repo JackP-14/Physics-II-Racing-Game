@@ -123,7 +123,8 @@ float Car::CalculateTorque()
 		float vLong = b2Dot(body->body->GetLinearVelocity(), forwardDirection);
 		wheelRpm = fabsf(vLong) / (wheelDiameter * 0.5f) * 60.0f / (2.0f * PI);
 		float engineFromWheels = wheelRpm * fabsf(gearRatios[currentGear]) * differentialRatio;
-		rpm = Lerp(rpm, fmaxf(idleRpm - 100, engineFromWheels), dt * 3);
+		float launchRpm = idleRpm + (3500.0f - idleRpm) * gasInput;
+		rpm = Lerp(rpm, fmaxf(fmaxf(idleRpm - 100, engineFromWheels), launchRpm), dt * 3);
 
 		float engineTorque = EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm * 1.3558f; 
 		float gearDir = (gearRatios[currentGear] < 0.0f) ? -1.0f : 1.0f;
@@ -190,7 +191,7 @@ void Car::ApplySteering(int direction)
 {
 	float v = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
 	float L = distFront + distRear;
-	float limit = fminf(maxSteerAngle, 1.2f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
+	float limit = fminf(maxSteerAngle, 0.7f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
 	steerInput = Lerp(steerInput, (float)direction, PHYSICS_DT * 14.0f);
 	steerAngle = steerInput * limit;
 }
