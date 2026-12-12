@@ -312,6 +312,40 @@ PhysBody* ModulePhysics::CreateChain(int x, int y, const int* points, int size)
 	return pbody;
 }
 
+PhysBody* ModulePhysics::CreateRectangleMeters(float x, float y, float half_width, float half_height, float density)
+{
+	PhysBody* pbody = new PhysBody();
+	b2BodyDef body;
+	body.type = b2_dynamicBody;
+	body.position.Set(x, y);
+	body.userData.pointer = reinterpret_cast<uintptr_t>(pbody);
+	b2Body* b = world->CreateBody(&body);
+	b2PolygonShape box;
+	box.SetAsBox(half_width, half_height);
+	b2FixtureDef fixture;
+	fixture.shape = &box;
+	fixture.density = density;
+	b->CreateFixture(&fixture);
+	pbody->body = b;
+	return pbody;
+}
+
+PhysBody* ModulePhysics::CreateChainLoopMeters(const b2Vec2* points, int count)
+{
+	PhysBody* pbody = new PhysBody();
+	b2BodyDef body;
+	body.position.Set(0.0f, 0.0f);
+	body.userData.pointer = reinterpret_cast<uintptr_t>(pbody);
+	b2Body* b = world->CreateBody(&body);
+	b2ChainShape shape;
+	shape.CreateLoop(points, count);
+	b2FixtureDef fixture;
+	fixture.shape = &shape;
+	b->CreateFixture(&fixture);
+	pbody->body = b;
+	return pbody;
+}
+
 void ModulePhysics::DestroyBody(PhysBody* pbody)
 {
 	if (pbody == NULL)

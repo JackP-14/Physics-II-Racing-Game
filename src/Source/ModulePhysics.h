@@ -19,8 +19,8 @@
 #define PHYSICS_DT (1.0f / 60.0f)
 
 // Units: Box2D works in meters (float), raylib draws in pixels (int)
-#define PIXELS_PER_METER 50.0f // if touched change METER_PER_PIXEL too
-#define METER_PER_PIXEL 0.02f  // this is 1 / PIXELS_PER_METER !
+#define PIXELS_PER_METER 20.0f // if touched change METER_PER_PIXEL too
+#define METER_PER_PIXEL (1.0f / PIXELS_PER_METER)  // this is 1 / PIXELS_PER_METER !
 
 #define METERS_TO_PIXELS(m) ((int) floor(PIXELS_PER_METER * (m)))
 #define PIXEL_TO_METERS(p)  ((float) METER_PER_PIXEL * (p))
@@ -59,6 +59,8 @@ public:
 	PhysBody* CreateRectangle(int x, int y, int half_width, int half_height);
 	PhysBody* CreateRectangleSensor(int x, int y, int half_width, int half_height);
 	PhysBody* CreateChain(int x, int y, const int* points, int size);
+	PhysBody* CreateRectangleMeters(float x, float y, float half_width, float half_height, float density = 1.0f);
+	PhysBody* CreateChainLoopMeters(const b2Vec2* points, int count);
 
 	void DestroyBody(PhysBody* pbody);
 

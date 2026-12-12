@@ -8,10 +8,14 @@ class ModulePhysics;
 class ModuleRender;
 class Car;
 
+constexpr float CAR_LENGTH_M = 4.0f;
+constexpr float CAR_WIDTH_M  = 1.8f;
+constexpr float CAR_MASS_KG  = 1500.0f;
+
 class Car : public PhysicEntity
 {
 public:
-	Car(ModulePhysics* physics, int _x, int _y);
+	Car(ModulePhysics* physics, float x_m, float y_m);
 
 
 	void Update() override;
@@ -19,8 +23,9 @@ public:
 	float GetResultantForce();
 	float CalculateTorque();
 	void ResolveForces();
-	void ApplySteering(int dir);
+	void ApplySteering(float dir);
 	void ShiftGear();
+	void UpdateAutomatic(float dt, float gasPedal, float brakePedal);
 
 	float EvaluateCurve(float rpm);
 
@@ -50,8 +55,15 @@ private:
 	float wheelDiameter = 0.67f; // os juro que no me lo he inventado
 
 	float distFront = 1.3f, distRear = 1.4f, cgHeight = 0.5f;
-	float tireMu = 1.0f, dragCoeff = 0.4f, maxSteerAngle = 0.5f;
+	float tireMu = 1.3f, dragCoeff = 0.4f, maxSteerAngle = 0.6f, longGripShare = 0.8f;
 	float steerAngle = 0, steerInput = 0, longAccel = 0;
 	float gasInput = 0, wheelRpm = 0, angle = 0;
-	bool braking = false, drifting = false;
+	float brakeInput = 0;
+
+	bool autoGearbox = false;
+	float shiftTimer = 0, shiftCooldown = 0, pedalHold = 0;
+	float autoShiftTime = 0.2f;
+	float autoShiftCooldown = 0.6f;
+
+	bool drifting = false;
 };
