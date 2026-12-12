@@ -7,12 +7,22 @@
 #include "car.h"
 
 #include <algorithm>
+#include <cassert>
 
 float Lerp(float a, float b, float t)
 {
 	return a + t * (b - a);
 }
 
+static const int PAD = 0;
+
+// Triggers rest at -1 and go to +1 when fully pressed: returns 0..1
+static float Trigger(int axis)
+{
+	if (!IsGamepadAvailable(PAD)) return 0.0f;
+	float v = (GetGamepadAxisMovement(PAD, axis) + 1.0f) * 0.5f;
+	return (v < 0.05f) ? 0.0f : fminf(v, 1.0f);
+}
 
 inline float ModuleN(b2Vec2 vector)
 {
@@ -23,9 +33,15 @@ inline float ModuleN(b2Vec2 vector)
 }
 
 
-Car::Car(ModulePhysics* physics, int _x, int _y)
-	: PhysicEntity(physics->CreateRectangle(_x, _y, METERS_TO_PIXELS(0.5), METERS_TO_PIXELS(0.2)))
+Car::Car(ModulePhysics* physics, float x_m, float y_m)
+	: PhysicEntity(physics->CreateRectangleMeters(x_m, y_m, CAR_LENGTH_M * 0.5f, CAR_WIDTH_M * 0.5f))
 {
+	assert(distFront <= CAR_LENGTH_M * 0.5f && distRear <= CAR_LENGTH_M * 0.5f);
+	b2MassData md;
+	md.mass = CAR_MASS_KG;
+	md.center.SetZero();
+	md.I = CAR_MASS_KG * distFront * distRear;
+	body->body->SetMassData(&md);
 }
 
 void Car::Update()
@@ -33,18 +49,24 @@ void Car::Update()
 	angle = body->body->GetAngle();
 	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
 
-	if (IsKeyDown(KEY_SPACE)) clutch = 0;
+	bool padClutch = IsGamepadAvailable(PAD) && IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_TRIGGER_1);
+	if (IsKeyDown(KEY_SPACE) || padClutch) clutch = 0;
 	else clutch = Lerp(clutch, 1, GetFrameTime() * 4);
 	ShiftGear();
 
 	int steer = 0;
 	if (IsKeyDown(KEY_A)) steer -= 1;
 	if (IsKeyDown(KEY_D)) steer += 1;
+	if (IsGamepadAvailable(PAD))
+	{
+		if (IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) steer -= 1;
+		if (IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) steer += 1;
+	}
 	ApplySteering(steer);
 
-	float throttleTarget = IsKeyDown(KEY_W) ? 1.0f : 0.0f;
-	gasInput = Lerp(gasInput, throttleTarget, GetFrameTime() * 5.0f);
-	braking = IsKeyDown(KEY_S);
+	float throttleTarget = fmaxf(IsKeyDown(KEY_W) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_RIGHT_TRIGGER));
+	gasInput = Lerp(gasInput, throttleTarget, PHYSICS_DT * 5.0f);
+	brakeInput = fmaxf(IsKeyDown(KEY_S) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_LEFT_TRIGGER));
 	ResolveForces();
 
 	
@@ -71,7 +93,7 @@ float Car::GetResultantForce()
 float Car::CalculateTorque()
 {
 	float torque = 0;
-	float dt = GetFrameTime();
+	float dt = PHYSICS_DT;
 
 	if (clutch < 0.1f)
 	{
@@ -112,7 +134,7 @@ void Car::ResolveForces()
 	// longitudinal: engine at the rear, brake force split between axles, limited by grip
 	float velLongitudinal = velRearAxle.x;
 	float signDirection = (fabsf(velLongitudinal) < 0.1f) ? 0.0f : (velLongitudinal > 0.0f ? 1.0f : -1.0f);
-	float brake = braking ? fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT) : 0.0f;
+	float brake = brakeInput * fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT);
 	float forceForwardFront = -signDirection * brake * brakeBias;
 	float forceForwardRear = CalculateTorque() / (wheelDiameter * 0.5f) - signDirection * brake * (1.0f - brakeBias);
 	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * Nr;
@@ -139,7 +161,7 @@ void Car::ResolveForces()
 	// for ApplyFriction (ModuleGame) and weight transfer
 	resultantForce = forceForwardFront + forceForwardRear;
 	float forwardAcceleration = (fFront.x + fRear.x - dragCoeff * v.Length() * velLongitudinal) / mass;
-	longAccel = Lerp(longAccel, forwardAcceleration, GetFrameTime() * 8.0f);
+	longAccel = Lerp(longAccel, forwardAcceleration, PHYSICS_DT * 8.0f);
 }
 
 void Car::ApplySteering(int direction)
@@ -147,7 +169,7 @@ void Car::ApplySteering(int direction)
 	float v = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
 	float L = distFront + distRear;
 	float limit = fminf(maxSteerAngle, 1.2f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
-	steerInput = Lerp(steerInput, (float)direction, GetFrameTime() * 6.0f);
+	steerInput = Lerp(steerInput, (float)direction, PHYSICS_DT * 10.0f);
 	steerAngle = steerInput * limit;
 }
 
@@ -157,6 +179,13 @@ void Car::ShiftGear()
 	{
 		if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) currentGear++;
 		if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) currentGear--;
+
+		if (IsGamepadAvailable(PAD))
+		{
+			if (IsGamepadButtonPressed(PAD, GAMEPAD_BUTTON_RIGHT_FACE_DOWN)) currentGear--;
+			if (IsGamepadButtonPressed(PAD, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT)) currentGear++;
+		}
+
 		if (currentGear < 0) currentGear = 0;
 		if (currentGear > 7) currentGear = 7;
 	}

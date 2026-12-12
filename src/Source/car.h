@@ -8,10 +8,14 @@ class ModulePhysics;
 class ModuleRender;
 class Car;
 
+constexpr float CAR_LENGTH_M = 4.0f;
+constexpr float CAR_WIDTH_M  = 1.8f;
+constexpr float CAR_MASS_KG  = 1500.0f;
+
 class Car : public PhysicEntity
 {
 public:
-	Car(ModulePhysics* physics, int _x, int _y);
+	Car(ModulePhysics* physics, float x_m, float y_m);
 
 
 	void Update() override;
@@ -28,7 +32,7 @@ public:
 
 private:
 	//float mass = 1500.0f;
-	float motorPower = 250;
+	float motorPower = 1000;
 
 	b2Vec2 ogOfCoor = { 0.0f, 0.0f };
 
@@ -53,5 +57,6 @@ private:
 	float tireMu = 1.0f, dragCoeff = 0.4f, maxSteerAngle = 0.5f;
 	float steerAngle = 0, steerInput = 0, longAccel = 0;
 	float gasInput = 0, wheelRpm = 0, angle = 0;
-	bool braking = false, drifting = false;
+	float brakeInput = 0;
+	bool drifting = false;
 };

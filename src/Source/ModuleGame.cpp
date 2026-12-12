@@ -46,9 +46,7 @@ bool ModuleGame::Start()
 	//sensor = App->physics->CreateRectangleSensor(SCREEN_WIDTH / 2, SCREEN_HEIGHT, SCREEN_WIDTH / 2, 25);
 	//sensor->listener = this;
 
-	car = new Car(App->physics, METERS_TO_PIXELS(4), METERS_TO_PIXELS(5));
-	car->body->body->GetFixtureList()->SetDensity(187.5f); // masa del coche
-	car->body->body->ResetMassData();
+	car = new Car(App->physics, 4.0f, 5.0f);
 
 	cars.push_back(car);
 	

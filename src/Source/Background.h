@@ -39,16 +39,26 @@ private:
 	//Saves changes and rebuilds colliders
 	void Apply();
 
-	void SetScale(float newScale);
+	//Changes the image <-> world relation (metersPerTexel) and rebuilds the colliders
+	void SetScale(float newMetersPerTexel);
+	//Logs the size of the track in meters, to compare it with the car
+	void LogTrackStats() const;
+	//Screen pixels per texel (render only): metersPerTexel * PIXELS_PER_METER
+	float RenderScale() const;
 
 	ModuleRender* renderer;
 	ModulePhysics* physics;
 	Texture2D texture;
 	Vector2 position;
-	float MapScale = 0.5f;
+
+	// MAP SCALE CONTRACT: the world is in meters. The image and the walls are authored in
+	// TEXEL space (pixels of background.png). The ONLY link between both is this number:
+	//   world meters = texels * metersPerTexel
+	// Rescaling the track relative to the car means changing this value, nothing else.
+	float metersPerTexel = 0.01f;
 
 	//variables for Loading/Saving Creating/destroyng the chain colliders list
-	vector<vector<Vector2>> Walls;
+	vector<vector<Vector2>> Walls; // texel space
 	vector<PhysBody*> wallBodies;
 
 	//variables for in game map editor
