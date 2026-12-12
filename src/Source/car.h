@@ -25,6 +25,7 @@ public:
 	void ResolveForces();
 	void ApplySteering(int dir);
 	void ShiftGear();
+	void UpdateAutomatic(float dt);
 
 	float EvaluateCurve(float rpm);
 
@@ -54,9 +55,15 @@ private:
 	float wheelDiameter = 0.67f; // os juro que no me lo he inventado
 
 	float distFront = 1.3f, distRear = 1.4f, cgHeight = 0.5f;
-	float tireMu = 1.0f, dragCoeff = 0.4f, maxSteerAngle = 0.5f;
+	float tireMu = 1.2f, dragCoeff = 0.4f, maxSteerAngle = 0.5f, longGripShare = 0.8f;
 	float steerAngle = 0, steerInput = 0, longAccel = 0;
 	float gasInput = 0, wheelRpm = 0, angle = 0;
 	float brakeInput = 0;
+
+	bool autoGearbox = false;
+	float shiftTimer = 0, shiftCooldown = 0;
+	float autoShiftTime = 0.2f;
+	float autoShiftCooldown = 0.6f;
+
 	bool drifting = false;
 };

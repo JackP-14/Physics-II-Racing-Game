@@ -49,9 +49,26 @@ void Car::Update()
 	angle = body->body->GetAngle();
 	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
 
-	bool padClutch = IsGamepadAvailable(PAD) && IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_TRIGGER_1);
-	if (IsKeyDown(KEY_SPACE) || padClutch) clutch = 0;
-	else clutch = Lerp(clutch, 1, GetFrameTime() * 4);
+	if (IsKeyPressed(KEY_Y) || (IsGamepadAvailable(PAD) && IsGamepadButtonPressed(PAD, GAMEPAD_BUTTON_RIGHT_FACE_UP)))
+	{
+		autoGearbox = !autoGearbox;
+		if (autoGearbox && currentGear == 1) currentGear = 2; // neutral -> 1st
+		TraceLog(LOG_INFO, "Automatic transmission: %s", autoGearbox ? "ON" : "OFF");
+	}
+
+	float dt = GetFrameTime();
+	if (autoGearbox)
+	{
+		UpdateAutomatic(dt);
+		if (shiftTimer > 0.0f) clutch = 0;
+		else clutch = Lerp(clutch, 1, dt * 8.0f);
+	}
+	else
+	{
+		bool padClutch = IsGamepadAvailable(PAD) && IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_TRIGGER_1); // LB
+		if (IsKeyDown(KEY_SPACE) || padClutch) clutch = 0;
+		else clutch = Lerp(clutch, 1, dt * 4);
+	}
 	ShiftGear();
 
 	int steer = 0;
@@ -138,8 +155,10 @@ void Car::ResolveForces()
 	float forceForwardFront = -signDirection * brake * brakeBias;
 	float forceForwardRear = CalculateTorque() / (wheelDiameter * 0.5f) - signDirection * brake * (1.0f - brakeBias);
 	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * Nr;
-	forceForwardFront = fmaxf(-maxGripForce, fminf(forceForwardFront, maxGripForce));
-	forceForwardRear = fmaxf(-maxGripForceRearAxle, fminf(forceForwardRear, maxGripForceRearAxle));
+	float maxLongFront = maxGripForce * longGripShare;
+	float maxLongRear = maxGripForceRearAxle * longGripShare;
+	forceForwardFront = fmaxf(-maxLongFront, fminf(forceForwardFront, maxLongFront));
+	forceForwardRear = fmaxf(-maxLongRear, fminf(forceForwardRear, maxLongRear));
 
 	// lateral: slip angle + friction circle
 	float alphaF = atan2f(vfLat, fmaxf(fabsf(vfLong), 1.0f));
@@ -173,8 +192,57 @@ void Car::ApplySteering(int direction)
 	steerAngle = steerInput * limit;
 }
 
+void Car::UpdateAutomatic(float dt)
+{
+	shiftTimer = fmaxf(0.0f, shiftTimer - dt);
+	shiftCooldown = fmaxf(0.0f, shiftCooldown - dt);
+
+	float vLong = b2Dot(body->body->GetLinearVelocity(), forwardDirection);
+	bool nearlyStopped = fabsf(vLong) < 1.5f;
+
+	// Reverse / drive uses the same buttons as manual shifting, only when almost stopped
+	bool wantDown = IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || (IsGamepadAvailable(PAD) && IsGamepadButtonPressed(PAD, GAMEPAD_BUTTON_RIGHT_FACE_DOWN));
+	bool wantUp = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || (IsGamepadAvailable(PAD) && IsGamepadButtonPressed(PAD, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT));
+	if (nearlyStopped)
+	{
+		if (wantDown && currentGear >= 2) { currentGear = 0; shiftTimer = autoShiftTime; return; }
+		if (wantUp && currentGear <= 1) { currentGear = 2; shiftTimer = autoShiftTime; return; }
+	}
+
+	if (currentGear < 2) return;
+	if (shiftTimer > 0.0f || shiftCooldown > 0.0f) return;
+
+	// engine speed the current gear would have, from the wheels
+	float wheelRpmNow = fabsf(vLong) / (wheelDiameter * 0.5f) * 60.0f / (2.0f * PI);
+	float engineRpm = wheelRpmNow * gearRatios[currentGear] * differentialRatio;
+
+	// more throttle -> shift later up and earlier down (kickdown)
+	float upRpm = 5800.0f + 900.0f * gasInput;
+	float downRpm = 1800.0f + 2200.0f * gasInput;
+
+	int newGear = currentGear;
+	if (currentGear < 7 && engineRpm > upRpm)
+	{
+		float after = engineRpm * gearRatios[currentGear + 1] / gearRatios[currentGear];
+		if (after > downRpm + 400.0f) newGear = currentGear + 1;
+	}
+	else if (currentGear > 2 && engineRpm < downRpm)
+	{
+		float after = engineRpm * gearRatios[currentGear - 1] / gearRatios[currentGear];
+		if (after < upRpm - 400.0f) newGear = currentGear - 1;
+	}
+
+	if (newGear != currentGear)
+	{
+		currentGear = newGear;
+		shiftTimer = autoShiftTime;
+		shiftCooldown = autoShiftCooldown;
+	}
+}
+
 void Car::ShiftGear()
 {
+	if (autoGearbox) return;
 	if (clutch < 0.1f)
 	{
 		if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) currentGear++;
