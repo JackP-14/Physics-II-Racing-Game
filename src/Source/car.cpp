@@ -40,7 +40,7 @@ Car::Car(ModulePhysics* physics, float x_m, float y_m)
 	b2MassData md;
 	md.mass = CAR_MASS_KG;
 	md.center.SetZero();
-	md.I = CAR_MASS_KG * distFront * distRear;
+	md.I = CAR_MASS_KG * distFront * distRear * 0.6f;
 	body->body->SetMassData(&md);
 }
 
@@ -56,18 +56,19 @@ void Car::Update()
 		TraceLog(LOG_INFO, "Automatic transmission: %s", autoGearbox ? "ON" : "OFF");
 	}
 
-	float dt = GetFrameTime();
+	float gasPedal = fmaxf(IsKeyDown(KEY_W) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_RIGHT_TRIGGER));   // RT
+	float brakePedal = fmaxf(IsKeyDown(KEY_S) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_LEFT_TRIGGER));  // LT
 	if (autoGearbox)
 	{
-		UpdateAutomatic(dt);
+		UpdateAutomatic(PHYSICS_DT, gasPedal, brakePedal);
 		if (shiftTimer > 0.0f) clutch = 0;
-		else clutch = Lerp(clutch, 1, dt * 8.0f);
+		else clutch = Lerp(clutch, 1, PHYSICS_DT * 8.0f);
 	}
 	else
 	{
 		bool padClutch = IsGamepadAvailable(PAD) && IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_TRIGGER_1); // LB
 		if (IsKeyDown(KEY_SPACE) || padClutch) clutch = 0;
-		else clutch = Lerp(clutch, 1, dt * 4);
+		else clutch = Lerp(clutch, 1, PHYSICS_DT * 4);
 	}
 	ShiftGear();
 
@@ -81,9 +82,10 @@ void Car::Update()
 	}
 	ApplySteering(steer);
 
-	float throttleTarget = fmaxf(IsKeyDown(KEY_W) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_RIGHT_TRIGGER));
+	if (autoGearbox && currentGear == 0) std::swap(gasPedal, brakePedal);
+	float throttleTarget = gasPedal;
 	gasInput = Lerp(gasInput, throttleTarget, PHYSICS_DT * 5.0f);
-	brakeInput = fmaxf(IsKeyDown(KEY_S) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_LEFT_TRIGGER));
+	brakeInput = brakePedal;
 	ResolveForces();
 
 	
@@ -120,11 +122,12 @@ float Car::CalculateTorque()
 	{
 		float vLong = b2Dot(body->body->GetLinearVelocity(), forwardDirection);
 		wheelRpm = fabsf(vLong) / (wheelDiameter * 0.5f) * 60.0f / (2.0f * PI);
-		float engineFromWheels = wheelRpm * gearRatios[currentGear] * differentialRatio;
+		float engineFromWheels = wheelRpm * fabsf(gearRatios[currentGear]) * differentialRatio;
 		rpm = Lerp(rpm, fmaxf(idleRpm - 100, engineFromWheels), dt * 3);
 
 		float engineTorque = EvaluateCurve(rpm) / 1000.0f * motorPower * 5252.0f / rpm * 1.3558f; 
-		float engineBrake = 0.01f * rpm * fmaxf(-1.0f, fminf(vLong, 1.0f));                 
+		float gearDir = (gearRatios[currentGear] < 0.0f) ? -1.0f : 1.0f;
+		float engineBrake = 0.01f * rpm * fmaxf(-1.0f, fminf(vLong * gearDir, 1.0f));                
 		torque = (gasInput * engineTorque - (1.0f - gasInput) * engineBrake) * gearRatios[currentGear] * differentialRatio * clutch;
 	}
 	return torque;
@@ -188,17 +191,34 @@ void Car::ApplySteering(int direction)
 	float v = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
 	float L = distFront + distRear;
 	float limit = fminf(maxSteerAngle, 1.2f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
-	steerInput = Lerp(steerInput, (float)direction, PHYSICS_DT * 10.0f);
+	steerInput = Lerp(steerInput, (float)direction, PHYSICS_DT * 14.0f);
 	steerAngle = steerInput * limit;
 }
 
-void Car::UpdateAutomatic(float dt)
+void Car::UpdateAutomatic(float dt, float gasPedal, float brakePedal)
 {
 	shiftTimer = fmaxf(0.0f, shiftTimer - dt);
 	shiftCooldown = fmaxf(0.0f, shiftCooldown - dt);
 
 	float vLong = b2Dot(body->body->GetLinearVelocity(), forwardDirection);
 	bool nearlyStopped = fabsf(vLong) < 1.5f;
+
+	if (fabsf(vLong) < 0.5f && shiftTimer <= 0.0f)
+	{
+		bool wantReverse = currentGear >= 1 && brakePedal > 0.5f && gasPedal < 0.1f;
+		bool wantDrive = currentGear == 0 && gasPedal > 0.5f && brakePedal < 0.1f;
+		if (wantReverse || wantDrive) pedalHold += dt;
+		else pedalHold = 0.0f;
+
+		if (pedalHold > 0.3f)
+		{
+			currentGear = wantReverse ? 0 : 2;
+			shiftTimer = autoShiftTime;
+			pedalHold = 0.0f;
+			return;
+		}
+	}
+	else pedalHold = 0.0f;
 
 	// Reverse / drive uses the same buttons as manual shifting, only when almost stopped
 	bool wantDown = IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || (IsGamepadAvailable(PAD) && IsGamepadButtonPressed(PAD, GAMEPAD_BUTTON_RIGHT_FACE_DOWN));
