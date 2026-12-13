@@ -308,7 +308,7 @@ float Car::EvaluateCurve(float rpm)
 
 float Car::TireLateral(float alpha, float vLat, float axleMass, float maxF)
 {
-	float f = maxF * sinf(1.5f * atanf(10.0f * alpha));          // pico a ~10°, cae al ~70% al deslizar
+	float f = maxF * sinf(1.5f * atanf(10.0f * alpha));          // pico a ~10 grados, cae al ~70% al deslizar
 	float stable = 0.5f * axleMass * fabsf(vLat) / PHYSICS_DT;   // evita oscilar a baja velocidad
 	return -fmaxf(-stable, fminf(f, stable));
 }

@@ -42,16 +42,65 @@ bool ModuleGame::Start()
 
 	//bonus_fx = App->audio->LoadFx("Assets/bonus.wav");
 
-	//// Sensor at the bottom of the screen
-	//sensor = App->physics->CreateRectangleSensor(SCREEN_WIDTH / 2, SCREEN_HEIGHT, SCREEN_WIDTH / 2, 25);
-	//sensor->listener = this;
+	car = new Car(App->physics, CAR_SPAWN_X_M, CAR_SPAWN_Y_M);
 
-	car = new Car(App->physics, 4.0f, 5.0f);
+	// Finish line (METERS). Provisional position: a thin vertical strip 6 m ahead of the spawn.
+	// half_width 0.25 m (thickness), half_height 4 m (width of the line across the track)
+	finishLine = App->physics->CreateRectangleSensorMeters(10.0f, 5.0f, 0.25f, 4.0f);
+	finishLine->listener = this;
 
 	cars.push_back(car);
-	
+
+	StartRace();
 
 	return ret;
+}
+
+// Race timer ------------------------------------------
+
+// (Re)starts the race: car back to the spawn, stopped, and the timer from 0
+void ModuleGame::StartRace()
+{
+	if (car != NULL)
+	{
+		b2Body* b = car->body->body;
+		b->SetTransform(b2Vec2(CAR_SPAWN_X_M, CAR_SPAWN_Y_M), 0.0f);
+		b->SetLinearVelocity(b2Vec2_zero);
+		b->SetAngularVelocity(0.0f);
+	}
+
+	raceState = RaceState::RACING;
+	finishTime = 0.0f;
+	raceTimer.Start();
+}
+
+// Ends the race with the given time: win if it is within the limit
+void ModuleGame::FinishRace(float time)
+{
+	finishTime = time;
+	raceState = (time <= RACE_TIME_LIMIT) ? RaceState::WON : RaceState::LOST;
+	TraceLog(LOG_INFO, "RACE OVER: %s in %.2f s (limit %.2f s)",
+		raceState == RaceState::WON ? "WIN" : "LOSE", finishTime, RACE_TIME_LIMIT);
+}
+
+// Timer while racing, result when the race is over. Screen space (not affected by the camera)
+void ModuleGame::DrawRaceHUD() const
+{
+	const char* timeText = (raceState == RaceState::RACING)
+		? TextFormat("TIME %.2f / %.2f", (float)raceTimer.ReadSec(), RACE_TIME_LIMIT)
+		: TextFormat("TIME %.2f / %.2f", finishTime, RACE_TIME_LIMIT);
+	int fontSize = 30;
+	DrawText(timeText, SCREEN_WIDTH / 2 - MeasureText(timeText, fontSize) / 2, 10, fontSize, BLACK);
+
+	if (raceState == RaceState::RACING) return;
+
+	const char* resultText = (raceState == RaceState::WON) ? "YOU WIN!" : "TIME OUT";
+	Color resultColor = (raceState == RaceState::WON) ? GREEN : RED;
+	int bigSize = 80;
+	DrawText(resultText, SCREEN_WIDTH / 2 - MeasureText(resultText, bigSize) / 2, SCREEN_HEIGHT / 2 - bigSize, bigSize, resultColor);
+
+	const char* restartText = "Press R to restart";
+	DrawText(restartText, SCREEN_WIDTH / 2 - MeasureText(restartText, fontSize) / 2, SCREEN_HEIGHT / 2 + 10, fontSize, BLACK);
 }
 
 // Unload assets
@@ -68,7 +117,13 @@ bool ModuleGame::CleanUp()
 		car = NULL;
 	}
 	cars.clear();
-	
+
+	if (finishLine != nullptr)
+	{
+		App->physics->DestroyBody(finishLine);
+		finishLine = nullptr;
+	}
+
 	background->CleanUp();
 
 	return true;
@@ -100,6 +155,13 @@ update_status ModuleGame::Update()
 
 	if (car != NULL)
 		car->Update();
+
+	// Race timer: out of time before reaching the finish line -> lose
+	if (raceState == RaceState::RACING && raceTimer.ReadSec() > RACE_TIME_LIMIT)
+		FinishRace((float)raceTimer.ReadSec());
+
+	if (IsKeyPressed(KEY_R))
+		StartRace();
 
 	for (Car* c : cars)
 	{
@@ -202,6 +264,13 @@ update_status ModuleGame::Update()
 	return UPDATE_CONTINUE;
 }
 
+// PostUpdate: runs after the physics debug draw, so the HUD stays on top
+update_status ModuleGame::PostUpdate()
+{
+	DrawRaceHUD();
+	return UPDATE_CONTINUE;
+}
+
 // Called by ModulePhysics::BeginContact for bodies whose listener is this module.
 // bodyA is always the body that has this module as listener, bodyB is the other one.
 // Never destroy or create bodies here: the world is locked during the callback.
@@ -216,8 +285,19 @@ void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 	else if (bodyB == car->body) other = bodyA;
 	else return;
 
-	// TODO: if (other == finishLine) -> check lap time / win condition
-	(void)other;
+	if (other == finishLine && raceState == RaceState::RACING)
+	{
+		float time = (float)raceTimer.ReadSec();
+
+		// Touching the line right after the start does not count
+		if (time < RACE_MIN_FINISH_TIME)
+		{
+			TraceLog(LOG_INFO, "FINISH LINE touched too early (%.2f s), ignored", time);
+			return;
+		}
+
+		FinishRace(time);
+	}
 }
 
 void ModuleGame::DestroyEntity(PhysicEntity* entity)

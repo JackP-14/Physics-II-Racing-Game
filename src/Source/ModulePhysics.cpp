@@ -330,6 +330,26 @@ PhysBody* ModulePhysics::CreateRectangleMeters(float x, float y, float half_widt
 	return pbody;
 }
 
+// Static trigger box in METERS. angle in radians (rotates the box around its center)
+PhysBody* ModulePhysics::CreateRectangleSensorMeters(float x, float y, float half_width, float half_height, float angle)
+{
+	PhysBody* pbody = new PhysBody();
+	b2BodyDef body;
+	body.type = b2_staticBody;
+	body.position.Set(x, y);
+	body.angle = angle;
+	body.userData.pointer = reinterpret_cast<uintptr_t>(pbody);
+	b2Body* b = world->CreateBody(&body);
+	b2PolygonShape box;
+	box.SetAsBox(half_width, half_height);
+	b2FixtureDef fixture;
+	fixture.shape = &box;
+	fixture.isSensor = true;
+	b->CreateFixture(&fixture);
+	pbody->body = b;
+	return pbody;
+}
+
 PhysBody* ModulePhysics::CreateChainLoopMeters(const b2Vec2* points, int count)
 {
 	PhysBody* pbody = new PhysBody();

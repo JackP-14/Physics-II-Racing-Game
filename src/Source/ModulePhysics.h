@@ -60,6 +60,7 @@ public:
 	PhysBody* CreateRectangleSensor(int x, int y, int half_width, int half_height);
 	PhysBody* CreateChain(int x, int y, const int* points, int size);
 	PhysBody* CreateRectangleMeters(float x, float y, float half_width, float half_height, float density = 1.0f);
+	PhysBody* CreateRectangleSensorMeters(float x, float y, float half_width, float half_height, float angle = 0.0f);
 	PhysBody* CreateChainLoopMeters(const b2Vec2* points, int count);
 
 	void DestroyBody(PhysBody* pbody);
