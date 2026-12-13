@@ -105,6 +105,34 @@ void Car::Update()
 
 }
 
+void Car::Reset(float x_m, float y_m, float angle_rad)
+{
+	// Physics body: position, rotation and no motion
+	b2Body* b = body->body;
+	b->SetTransform(b2Vec2(x_m, y_m), angle_rad);
+	b->SetLinearVelocity(b2Vec2_zero);
+	b->SetAngularVelocity(0.0f);
+	b->SetAwake(true);
+
+	angle = angle_rad;
+	forwardDirection = b2Vec2(cosf(angle), sinf(angle));
+
+	// Gearbox: neutral in manual, 1st in automatic (automatic never leaves neutral by itself).
+	// The transmission mode (autoGearbox) is kept: it is the player's choice
+	currentGear = autoGearbox ? 2 : 1;
+	clutch = 1.0f;
+	shiftTimer = shiftCooldown = pedalHold = 0.0f;
+
+	// Engine and inputs
+	rpm = idleRpm;
+	wheelRpm = 0.0f;
+	gasInput = brakeInput = 0.0f;
+	steerInput = steerAngle = 0.0f;
+	longAccel = 0.0f;
+	resultantForce = 0.0f;
+	drifting = false;
+}
+
 b2Vec2 Car::GetForwardDirection()
 {
 	return forwardDirection;

@@ -19,6 +19,8 @@ public:
 
 
 	void Update() override;
+	// Puts the car back at (x_m, y_m) facing angle (radians), stopped, engine and gearbox like a fresh start
+	void Reset(float x_m, float y_m, float angle_rad);
 	b2Vec2 GetForwardDirection();
 	float GetResultantForce();
 	float CalculateTorque();

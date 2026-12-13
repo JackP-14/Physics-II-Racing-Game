@@ -7,7 +7,6 @@
 #include "box2d/box2d.h" 
 #include "entity.h"
 
-#include "p2Point.h"
 #include "Timer.h"
 
 #include "raylib.h"
@@ -71,20 +70,8 @@ public:
 
 	void OnCollision(PhysBody* bodyA, PhysBody* bodyB) override;
 
-	void DestroyEntity(PhysicEntity* entity);
-	void DestroyAllEntities();
-
 public:
 
-	std::vector<PhysicEntity*> entities;
-
-	Texture2D circle;
-	Texture2D box;
-
-	uint32 bonus_fx;
-
-	vec2<int> ray;
-	bool ray_on;
 	bool player_centered_camera;
 
 	// Finish line: static sensor (does not collide), the car is detected when it overlaps it
@@ -98,8 +85,6 @@ public:
 	Timer raceTimer;
 	RaceState raceState = RaceState::RACING;
 	float finishTime = 0.0f; // seconds, valid when the race is over
-
-	std::vector<PhysBody*> bodies_to_destroy;
 
 	Car* car;
 	std::vector<Car*> cars;
