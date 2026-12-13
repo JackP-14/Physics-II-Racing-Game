@@ -202,23 +202,22 @@ update_status ModuleGame::Update()
 	return UPDATE_CONTINUE;
 }
 
-// Circles play bonus_fx when they collide
+// Called by ModulePhysics::BeginContact for bodies whose listener is this module.
+// bodyA is always the body that has this module as listener, bodyB is the other one.
+// Never destroy or create bodies here: the world is locked during the callback.
 void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 {
-	// Bodies that touch the sensor are destroyed
-	if (car != NULL && bodyA == car->body)
-	{
-		// Never destroy bodies inside a collision callback: the world is locked
-		// Keep them in a list and destroy them in Update()
-		if (bodyB != NULL && std::find(bodies_to_destroy.begin(), bodies_to_destroy.end(), bodyB) == bodies_to_destroy.end())
-			bodies_to_destroy.push_back(bodyB);
-		return;
-	}
-
-	if (car != NULL && bodyB == car->body)
+	if (car == NULL || bodyA == NULL || bodyB == NULL)
 		return;
 
-	App->audio->PlayFx(bonus_fx);
+	// Only contacts between the car and something else matter
+	PhysBody* other = NULL;
+	if (bodyA == car->body) other = bodyB;
+	else if (bodyB == car->body) other = bodyA;
+	else return;
+
+	// TODO: if (other == finishLine) -> check lap time / win condition
+	(void)other;
 }
 
 void ModuleGame::DestroyEntity(PhysicEntity* entity)
