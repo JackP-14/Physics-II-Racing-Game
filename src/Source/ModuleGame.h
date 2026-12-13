@@ -86,6 +86,10 @@ public:
 	RaceState raceState = RaceState::RACING;
 	float finishTime = 0.0f; // seconds, valid when the race is over
 
+	// Sound effects (ids from ModuleAudio::LoadFx, 0 = not loaded)
+	unsigned int checkpoint_fx = 0;
+	unsigned int finish_fx = 0;
+
 	Car* car;
 	std::vector<Car*> cars;
 private:

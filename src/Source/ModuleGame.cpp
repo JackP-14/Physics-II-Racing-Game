@@ -38,6 +38,9 @@ bool ModuleGame::Start()
 	background = new Background(App->renderer, App->physics);
 	if (!background->Start()) LOG("Could not load background");
 
+	checkpoint_fx = App->audio->LoadFx("Assets/checkpoint.wav");
+	finish_fx = App->audio->LoadFx("Assets/finish.wav");
+
 	car =new Car(App->physics, CAR_SPAWN_X_M, CAR_SPAWN_Y_M);
 
 	// Finish line and checkpoints: static sensors (METERS), positions in ModuleGame.h
@@ -206,6 +209,7 @@ void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 	if (checkpointsPassed < (int)checkpoints.size() && other == checkpoints[checkpointsPassed])
 	{
 		checkpointsPassed++;
+		App->audio->PlayFx(checkpoint_fx);
 		TraceLog(LOG_INFO, "CHECKPOINT %d/%d at %.2f s", checkpointsPassed, (int)checkpoints.size(), (float)raceTimer.ReadSec());
 		return;
 	}
@@ -220,6 +224,7 @@ void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 			return;
 		}
 
+		App->audio->PlayFx(finish_fx);
 		FinishRace((float)raceTimer.ReadSec());
 	}
 }

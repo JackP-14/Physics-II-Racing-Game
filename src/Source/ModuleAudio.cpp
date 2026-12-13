@@ -103,7 +103,12 @@ bool ModuleAudio::PlayFx(unsigned int id, int repeat)
 
 	bool ret = false;
 
-	if(id < fx_count) PlaySound(fx[id]);
+	// LoadFx returns 1-based ids (0 = failed to load): id N is stored in fx[N - 1]
+	if (id > 0 && id <= fx_count)
+	{
+		PlaySound(fx[id - 1]);
+		ret = true;
+	}
 
 	return ret;
 }
