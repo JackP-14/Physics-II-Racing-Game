@@ -44,10 +44,13 @@ bool ModuleGame::Start()
 
 	car = new Car(App->physics, CAR_SPAWN_X_M, CAR_SPAWN_Y_M);
 
-	// Finish line (METERS). Provisional position: a thin vertical strip 6 m ahead of the spawn.
-	// half_width 0.25 m (thickness), half_height 4 m (width of the line across the track)
-	finishLine = App->physics->CreateRectangleSensorMeters(10.0f, 5.0f, 0.25f, 4.0f);
+	// Finish line and checkpoints: static sensors (METERS), positions in ModuleGame.h
+	finishLine = App->physics->CreateRectangleSensorMeters(FINISH_X_M, FINISH_Y_M, FINISH_HALF_W_M, FINISH_HALF_H_M);
 	finishLine->listener = this;
+
+	PhysBody* checkpoint = App->physics->CreateRectangleSensorMeters(CHECKPOINT_X_M, CHECKPOINT_Y_M, CHECKPOINT_HALF_W_M, CHECKPOINT_HALF_H_M);
+	checkpoint->listener = this;
+	checkpoints.push_back(checkpoint);
 
 	cars.push_back(car);
 
@@ -71,6 +74,7 @@ void ModuleGame::StartRace()
 
 	raceState = RaceState::RACING;
 	finishTime = 0.0f;
+	checkpointsPassed = 0;
 	raceTimer.Start();
 }
 
@@ -91,6 +95,10 @@ void ModuleGame::DrawRaceHUD() const
 		: TextFormat("TIME %.2f / %.2f", finishTime, RACE_TIME_LIMIT);
 	int fontSize = 30;
 	DrawText(timeText, SCREEN_WIDTH / 2 - MeasureText(timeText, fontSize) / 2, 10, fontSize, BLACK);
+
+	const char* cpText = TextFormat("CHECKPOINTS %d / %d", checkpointsPassed, (int)checkpoints.size());
+	int smallSize = 20;
+	DrawText(cpText, SCREEN_WIDTH / 2 - MeasureText(cpText, smallSize) / 2, 10 + fontSize + 5, smallSize, BLACK);
 
 	if (raceState == RaceState::RACING) return;
 
@@ -123,6 +131,10 @@ bool ModuleGame::CleanUp()
 		App->physics->DestroyBody(finishLine);
 		finishLine = nullptr;
 	}
+
+	for (PhysBody* cp : checkpoints)
+		App->physics->DestroyBody(cp);
+	checkpoints.clear();
 
 	background->CleanUp();
 
@@ -285,18 +297,28 @@ void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 	else if (bodyB == car->body) other = bodyA;
 	else return;
 
-	if (other == finishLine && raceState == RaceState::RACING)
-	{
-		float time = (float)raceTimer.ReadSec();
+	if (raceState != RaceState::RACING)
+		return;
 
-		// Touching the line right after the start does not count
-		if (time < RACE_MIN_FINISH_TIME)
+	// Next checkpoint in order: count it. Any other checkpoint (already passed, or out of order) is ignored
+	if (checkpointsPassed < (int)checkpoints.size() && other == checkpoints[checkpointsPassed])
+	{
+		checkpointsPassed++;
+		TraceLog(LOG_INFO, "CHECKPOINT %d/%d at %.2f s", checkpointsPassed, (int)checkpoints.size(), (float)raceTimer.ReadSec());
+		return;
+	}
+
+	if (other == finishLine)
+	{
+		// The finish line only counts once every checkpoint is passed
+		// (crossing it right after the start, or going back and forth over it, does nothing)
+		if (checkpointsPassed < (int)checkpoints.size())
 		{
-			TraceLog(LOG_INFO, "FINISH LINE touched too early (%.2f s), ignored", time);
+			TraceLog(LOG_INFO, "FINISH LINE crossed with %d/%d checkpoints, ignored", checkpointsPassed, (int)checkpoints.size());
 			return;
 		}
 
-		FinishRace(time);
+		FinishRace((float)raceTimer.ReadSec());
 	}
 }
 

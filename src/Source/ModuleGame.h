@@ -22,13 +22,28 @@ class PhysicEntity;
 
 
 // Race / win condition ------------------------------------
-// Cross the finish line in RACE_TIME_LIMIT seconds or less to win
+// Cross the finish line in RACE_TIME_LIMIT seconds or less to win.
+// The finish line only counts after passing every checkpoint, in order.
 constexpr float RACE_TIME_LIMIT = 60.0f;
-// Crossings before this time are ignored (avoids triggering the line right after the start)
-constexpr float RACE_MIN_FINISH_TIME = 3.0f;
-// Where the car starts (and goes back to on restart), in meters
-constexpr float CAR_SPAWN_X_M = 4.0f;
-constexpr float CAR_SPAWN_Y_M = 5.0f;
+
+// All positions in METERS, measured on Assets/track_walls.txt (meters_per_texel 0.0759).
+// If the map scale changes (keys / and ]) these do NOT follow it: measure them again.
+
+// Where the car starts (and goes back to on restart): top straight, facing +x (right)
+constexpr float CAR_SPAWN_X_M = 45.0f;
+constexpr float CAR_SPAWN_Y_M = 11.0f;
+
+// Finish line: vertical strip across the top straight, a few meters ahead of the spawn
+constexpr float FINISH_X_M = 50.0f;
+constexpr float FINISH_Y_M = 11.7f;
+constexpr float FINISH_HALF_W_M = 0.25f; // thickness / 2
+constexpr float FINISH_HALF_H_M = 5.5f;  // covers the whole track width
+
+// Checkpoint: vertical strip across the bottom straight (opposite side of the lap)
+constexpr float CHECKPOINT_X_M = 60.0f;
+constexpr float CHECKPOINT_Y_M = 81.9f;
+constexpr float CHECKPOINT_HALF_W_M = 0.25f;
+constexpr float CHECKPOINT_HALF_H_M = 5.5f;
 
 enum class RaceState
 {
@@ -74,6 +89,10 @@ public:
 
 	// Finish line: static sensor (does not collide), the car is detected when it overlaps it
 	PhysBody* finishLine = nullptr;
+
+	// Checkpoints (sensors) that must be crossed in this order before the finish line counts
+	std::vector<PhysBody*> checkpoints;
+	int checkpointsPassed = 0; // also the index of the next checkpoint to cross
 
 	// Race state
 	Timer raceTimer;
