@@ -68,4 +68,5 @@ private:
 	float autoShiftCooldown = 0.6f;
 
 	bool drifting = false;
+	bool handbrake = false;
 };
