@@ -24,7 +24,7 @@ class PhysicEntity;
 // Race / win condition ------------------------------------
 // Cross the finish line in RACE_TIME_LIMIT seconds or less to win.
 // The finish line only counts after passing every checkpoint, in order.
-constexpr float RACE_TIME_LIMIT = 60.0f;
+constexpr float RACE_TIME_LIMIT = 40.0f;
 
 // All positions in METERS, measured on Assets/track_walls.txt (meters_per_texel 0.0759).
 // If the map scale changes (keys / and ]) these do NOT follow it: measure them again.
