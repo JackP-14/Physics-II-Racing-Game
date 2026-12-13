@@ -56,21 +56,31 @@ void Car::Update()
 		TraceLog(LOG_INFO, "Automatic transmission: %s", autoGearbox ? "ON" : "OFF");
 	}
 
-	float gasPedal = fmaxf(IsKeyDown(KEY_W) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_RIGHT_TRIGGER));   // RT
-	float brakePedal = fmaxf(IsKeyDown(KEY_S) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_LEFT_TRIGGER));  // LT
-	if (autoGearbox)
-	{
-		UpdateAutomatic(PHYSICS_DT, gasPedal, brakePedal);
-		if (shiftTimer > 0.0f) clutch = 0;
-		else clutch = Lerp(clutch, 1, PHYSICS_DT * 8.0f);
+	handbrake = IsKeyDown(KEY_LEFT_SHIFT) || (IsGamepadAvailable(PAD) && IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_RIGHT_TRIGGER_1));
+	
+	float gasPedal = 0.0f, brakePedal = 0.0f;
+
+	if (handbrake) clutch = 0.0f;
+
+	else {
+
+		gasPedal = fmaxf(IsKeyDown(KEY_W) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_RIGHT_TRIGGER));   // RT
+		brakePedal = fmaxf(IsKeyDown(KEY_S) ? 1.0f : 0.0f, Trigger(GAMEPAD_AXIS_LEFT_TRIGGER));  // LT
+
+		if (autoGearbox)
+		{
+			UpdateAutomatic(PHYSICS_DT, gasPedal, brakePedal);
+			if (shiftTimer > 0.0f) clutch = 0;
+			else clutch = Lerp(clutch, 1, PHYSICS_DT * 8.0f);
+		}
+		else
+		{
+			bool padClutch = IsGamepadAvailable(PAD) && IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_TRIGGER_1); // LB
+			if (IsKeyDown(KEY_SPACE) || padClutch) clutch = 0;
+			else clutch = Lerp(clutch, 1, PHYSICS_DT * 4);
+		}
+		ShiftGear();
 	}
-	else
-	{
-		bool padClutch = IsGamepadAvailable(PAD) && IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_LEFT_TRIGGER_1); // LB
-		if (IsKeyDown(KEY_SPACE) || padClutch) clutch = 0;
-		else clutch = Lerp(clutch, 1, PHYSICS_DT * 4);
-	}
-	ShiftGear();
 
 	float steer = 0.0f;
 	if (IsKeyDown(KEY_A)) steer -= 1.0f;
@@ -88,7 +98,7 @@ void Car::Update()
 	steer = fmaxf(-1.0f, fminf(steer, 1.0f));
 	ApplySteering(steer);
 
-	if (autoGearbox && currentGear == 0) std::swap(gasPedal, brakePedal);
+	if (!handbrake && autoGearbox && currentGear == 0) std::swap(gasPedal, brakePedal);
 	float throttleTarget = gasPedal;
 	gasInput = Lerp(gasInput, throttleTarget, PHYSICS_DT * 5.0f);
 	brakeInput = brakePedal;
@@ -192,6 +202,12 @@ void Car::ResolveForces()
 	float brake = brakeInput * fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT);
 	float forceForwardFront = -signDirection * brake * brakeBias;
 	float forceForwardRear = CalculateTorque() / (wheelDiameter * 0.5f) - signDirection * brake * (1.0f - brakeBias);
+
+	if (handbrake) {
+		float hb = fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT);
+		forceForwardRear -= signDirection * hb;
+	}
+
 	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * Nr;
 	float maxLongFront = maxGripForce * longGripShare;
 	float maxLongRear = maxGripForceRearAxle * longGripShare;
