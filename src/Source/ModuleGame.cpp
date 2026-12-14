@@ -25,37 +25,58 @@ ModuleGame::ModuleGame(Application* app, bool start_enabled) : Module(app, start
 }
 
 ModuleGame::~ModuleGame()
-{}
+{
+}
+
+// Changes the scene: unloads the current one and loads the next one
+void ModuleGame::ChangeScene(SceneID next)
+{
+	CleanUp();
+	currentScene = next;
+	Start();
+}
 
 // Load assets
 bool ModuleGame::Start()
 {
-	LOG("Loading Intro assets");
-	bool ret = true;
-	player_centered_camera = true;
-	App->renderer->camera.x = App->renderer->camera.y = 0;
+	if (currentScene == SceneID::MAIN_MENU)
+	{
+		LOG("Loading Main Menu");// empty black canvas
+		LoadMainMenuCanvas();
+		return true;
+	}
 
-	background = new Background(App->renderer, App->physics);
-	if (!background->Start()) LOG("Could not load background");
+	if (currentScene == SceneID::LEVEL1)
+	{
+		LOG("Loading Intro assets");
+		bool ret = true;
+		player_centered_camera = true;
+		App->renderer->camera.x = App->renderer->camera.y = 0;
 
-	LoadSounds();
-	App->audio->PlayMusic("Assets/Audio/Music/race_theme.mp3");
+		background = new Background(App->renderer, App->physics);
+		if (!background->Start()) LOG("Could not load background");
 
-	car =new Car(App->physics, CAR_SPAWN_X_M, CAR_SPAWN_Y_M);
+		LoadSounds();
+		App->audio->PlayMusic("Assets/Audio/Music/race_theme.mp3");
 
-	// Finish line and checkpoints: static sensors (METERS), positions in ModuleGame.h
-	finishLine = App->physics->CreateRectangleSensorMeters(FINISH_X_M, FINISH_Y_M, FINISH_HALF_W_M, FINISH_HALF_H_M);
-	finishLine->listener = this;
+		car = new Car(App->physics, CAR_SPAWN_X_M, CAR_SPAWN_Y_M);
 
-	PhysBody* checkpoint = App->physics->CreateRectangleSensorMeters(CHECKPOINT_X_M, CHECKPOINT_Y_M, CHECKPOINT_HALF_W_M, CHECKPOINT_HALF_H_M);
-	checkpoint->listener = this;
-	checkpoints.push_back(checkpoint);
+		// Finish line and checkpoints: static sensors (METERS), positions in ModuleGame.h
+		finishLine = App->physics->CreateRectangleSensorMeters(FINISH_X_M, FINISH_Y_M, FINISH_HALF_W_M, FINISH_HALF_H_M);
+		finishLine->listener = this;
 
-	cars.push_back(car);
+		PhysBody* checkpoint = App->physics->CreateRectangleSensorMeters(CHECKPOINT_X_M, CHECKPOINT_Y_M, CHECKPOINT_HALF_W_M, CHECKPOINT_HALF_H_M);
+		checkpoint->listener = this;
+		checkpoints.push_back(checkpoint);
 
-	StartRace();
+		cars.push_back(car);
 
-	return ret;
+		StartRace();
+
+		return ret;
+	}
+
+	return true;
 }
 
 // Race timer ------------------------------------------
@@ -138,27 +159,37 @@ void ModuleGame::DrawRaceHUD() const
 // Unload assets
 bool ModuleGame::CleanUp()
 {
-	LOG("Unloading Intro scene");
-
-	if (car != NULL)
+	if (currentScene == SceneID::MAIN_MENU)
 	{
-		App->physics->DestroyBody(car->body);
-		delete car;
-		car = NULL;
-	}
-	cars.clear();
-
-	if (finishLine != nullptr)
-	{
-		App->physics->DestroyBody(finishLine);
-		finishLine = nullptr;
+		LOG("Unloading Main Menu");
+		App->renderer->SetBackgroundColor(RAYWHITE); // default color the level expects
+		return true;
 	}
 
-	for (PhysBody* cp : checkpoints)
-		App->physics->DestroyBody(cp);
-	checkpoints.clear();
+	if (currentScene == SceneID::LEVEL1)
+	{
+		LOG("Unloading Intro scene");
 
-	background->CleanUp();
+		if (car != NULL)
+		{
+			App->physics->DestroyBody(car->body);
+			delete car;
+			car = NULL;
+		}
+		cars.clear();
+
+		if (finishLine != nullptr)
+		{
+			App->physics->DestroyBody(finishLine);
+			finishLine = nullptr;
+		}
+
+		for (PhysBody* cp : checkpoints)
+			App->physics->DestroyBody(cp);
+		checkpoints.clear();
+
+		background->CleanUp();
+	}
 
 	return true;
 }
@@ -166,61 +197,73 @@ bool ModuleGame::CleanUp()
 void ModuleGame::UpdateCamera() {
 	int x, y;
 	car->body->GetPosition(x, y);
-	App->renderer->camera.x = SCREEN_WIDTH/2 - x;
-	App->renderer->camera.y = SCREEN_HEIGHT/2 - y;
+	App->renderer->camera.x = SCREEN_WIDTH / 2 - x;
+	App->renderer->camera.y = SCREEN_HEIGHT / 2 - y;
 }
 
-// Update: car, race timer, camera, map editor and background
+// Update: main menu or level 1 depending on the current scene
 update_status ModuleGame::Update()
 {
-	// The car waits for the GO
-	if (car != NULL && raceState != RaceState::COUNTDOWN)
-		car->Update();
-
-	if (raceState == RaceState::COUNTDOWN && countdownTimer.ReadSec() >= COUNTDOWN_TIME)
+	if (currentScene == SceneID::MAIN_MENU)
 	{
-		raceState = RaceState::RACING;
-		raceTimer.Start();
+		// Empty black canvas: ENTER or SPACE starts the first level
+		if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
+			ChangeScene(SceneID::LEVEL1);
+
+		return UPDATE_CONTINUE;
 	}
 
-	// Race timer: out of time before reaching the finish line -> lose
-	if (raceState == RaceState::RACING && raceTimer.ReadSec() > RACE_TIME_LIMIT)
-		FinishRace((float)raceTimer.ReadSec());
-
-	if (IsKeyPressed(KEY_R))
+	if (currentScene == SceneID::LEVEL1)
 	{
-		App->audio->PlayFx(restart_fx, 0, 0.7f);
-		StartRace();
+		// The car waits for the GO
+		if (car != NULL && raceState != RaceState::COUNTDOWN)
+			car->Update();
+
+		if (raceState == RaceState::COUNTDOWN && countdownTimer.ReadSec() >= COUNTDOWN_TIME)
+		{
+			raceState = RaceState::RACING;
+			raceTimer.Start();
+		}
+
+		// Race timer: out of time before reaching the finish line -> lose
+		if (raceState == RaceState::RACING && raceTimer.ReadSec() > RACE_TIME_LIMIT)
+			FinishRace((float)raceTimer.ReadSec());
+
+		if (IsKeyPressed(KEY_R))
+		{
+			App->audio->PlayFx(restart_fx, 0, 0.7f);
+			StartRace();
+		}
+
+		UpdateCarAudio();
+		UpdateCollisionAudio();
+		UpdateRaceAudio();
+
+		for (Car* c : cars)
+		{
+			b2Vec2 drive(c->GetForwardDirection().x * c->GetResultantForce(),
+				c->GetForwardDirection().y * c->GetResultantForce());
+			App->physics->ApplyFriction(c->body, drive);
+		}
+
+		if (IsKeyPressed(KEY_P))
+		{
+			player_centered_camera = !player_centered_camera;
+		}
+		if (player_centered_camera) {
+			UpdateCamera();
+		}
+
+		//MAP EDITOR UPDATE
+
+		background->UpdateScale();
+		background->UpdateEditor();
+
+		// Draw ---------------------------------------------------------------------
+		// (the car and the sensors are drawn by the physics debug draw, F1)
+		if (background != NULL) background->Draw();
+		background->DrawEditor();
 	}
-
-	UpdateCarAudio();
-	UpdateCollisionAudio();
-	UpdateRaceAudio();
-
-	for (Car* c : cars)
-	{
-		b2Vec2 drive(c->GetForwardDirection().x * c->GetResultantForce(),
-			c->GetForwardDirection().y * c->GetResultantForce());
-		App->physics->ApplyFriction(c->body, drive);
-	}
-
-	if (IsKeyPressed(KEY_P))
-	{
-		player_centered_camera = !player_centered_camera;
-	}
-	if (player_centered_camera) {
-		UpdateCamera();
-	}
-
-	//MAP EDITOR UPDATE
-
-	background->UpdateScale();
-	background->UpdateEditor();
-
-	// Draw ---------------------------------------------------------------------
-	// (the car and the sensors are drawn by the physics debug draw, F1)
-	if (background != NULL) background->Draw();
-	background->DrawEditor();
 
 	return UPDATE_CONTINUE;
 }
@@ -228,7 +271,16 @@ update_status ModuleGame::Update()
 // PostUpdate: runs after the physics debug draw, so the HUD stays on top
 update_status ModuleGame::PostUpdate()
 {
-	DrawRaceHUD();
+	if (currentScene == SceneID::MAIN_MENU)
+	{
+		DrawMainMenuCanvas();
+	}
+		
+	if (currentScene == SceneID::LEVEL1)
+	{
+		DrawRaceHUD();
+	}
+
 	return UPDATE_CONTINUE;
 }
 
@@ -384,3 +436,14 @@ void ModuleGame::UpdateRaceAudio()
 	App->audio->SetLoop(clock_loop, lastSeconds ? 0.6f : 0.0f);
 }
 
+void ModuleGame::LoadMainMenuCanvas()
+{
+	App->renderer->SetBackgroundColor(BLACK);
+	slopSquadLambo = LoadTexture("Assets/bettersloplambo.png");
+}
+
+void ModuleGame::DrawMainMenuCanvas()
+{
+	DrawTextureEx(slopSquadLambo, { (float)GetScreenWidth() / 4, (float)GetScreenHeight() / 10 }, 0, 0.8f, WHITE);
+	DrawText("SlopSquad presents SlopRace", GetScreenWidth() / 4, GetScreenHeight() / 1.2f, 45, YELLOW);
+}
