@@ -40,7 +40,7 @@ Car::Car(ModulePhysics* physics, float x_m, float y_m)
 	b2MassData md;
 	md.mass = CAR_MASS_KG;
 	md.center.SetZero();
-	md.I = CAR_MASS_KG * distFront * distRear * 0.6f;
+	md.I = CAR_MASS_KG * distFront * distRear; // yaw inertia ~ m*a*b: rotates slower, more time to catch a slide
 	body->body->SetMassData(&md);
 }
 
@@ -239,10 +239,17 @@ void Car::ResolveForces()
 
 void Car::ApplySteering(float direction)
 {
-	float v = fabsf(b2Dot(body->body->GetLinearVelocity(), forwardDirection));
+	b2Body* b = body->body;
+	b2Vec2 velFrontAxle = b->GetLocalVector(b->GetLinearVelocityFromLocalPoint(b2Vec2(distFront, 0)));
+	float v = fabsf(velFrontAxle.x);
 	float L = distFront + distRear;
 	float limit = fminf(maxSteerAngle, 1.2f * L * tireMu * GRAVITY_Z / fmaxf(v * v, 1.0f));
 	steerInput = Lerp(steerInput, (float)direction, PHYSICS_DT * 14.0f);
+
+	// direction the front axle is really moving (drift angle). Counter-steering (turning towards it)
+	// can go past the speed limit, so the front wheels can follow the slide and catch it
+	float travel = (v > 1.0f) ? atan2f(velFrontAxle.y, v) : 0.0f;
+	if (steerInput * travel > 0.0f) limit = fminf(maxSteerAngle, limit + fabsf(travel));
 	steerAngle = steerInput * limit;
 }
 
@@ -352,7 +359,7 @@ float Car::EvaluateCurve(float rpm)
 
 float Car::TireLateral(float alpha, float vLat, float axleMass, float maxF)
 {
-	float f = maxF * sinf(1.5f * atanf(10.0f * alpha));          // pico a ~10 grados, cae al ~70% al deslizar
+	float f = maxF * sinf(1.3f * atanf(12.0f * alpha));          // pico a ~12 grados, cae solo al ~90% al deslizar (derrape controlable)
 	float stable = 0.5f * axleMass * fabsf(vLat) / PHYSICS_DT;   // evita oscilar a baja velocidad
 	return -fmaxf(-stable, fminf(f, stable));
 }
