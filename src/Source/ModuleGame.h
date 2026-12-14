@@ -89,6 +89,10 @@ public:
 	void UpdateCollisionAudio(); // hits and scraping against the walls
 	void UpdateRaceAudio();      // last seconds clock
 
+	// Scenes
+	void LoadMainMenuCanvas();
+	void DrawMainMenuCanvas();
+
 public:
 
 	SceneID currentScene = SceneID::MAIN_MENU; // the game starts in the main menu
@@ -139,4 +143,6 @@ public:
 	std::vector<Car*> cars;
 private:
 	Background* background = nullptr;
+
+	Texture2D slopSquadLambo;
 };

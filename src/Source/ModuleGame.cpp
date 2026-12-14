@@ -41,8 +41,8 @@ bool ModuleGame::Start()
 {
 	if (currentScene == SceneID::MAIN_MENU)
 	{
-		LOG("Loading Main Menu");
-		App->renderer->SetBackgroundColor(BLACK); // empty black canvas
+		LOG("Loading Main Menu");// empty black canvas
+		LoadMainMenuCanvas();
 		return true;
 	}
 
@@ -271,6 +271,11 @@ update_status ModuleGame::Update()
 // PostUpdate: runs after the physics debug draw, so the HUD stays on top
 update_status ModuleGame::PostUpdate()
 {
+	if (currentScene == SceneID::MAIN_MENU)
+	{
+		DrawMainMenuCanvas();
+	}
+		
 	if (currentScene == SceneID::LEVEL1)
 	{
 		DrawRaceHUD();
@@ -429,4 +434,16 @@ void ModuleGame::UpdateRaceAudio()
 	// Clock ticking in the last seconds of the race
 	bool lastSeconds = raceState == RaceState::RACING && RACE_TIME_LIMIT - raceTimer.ReadSec() <= LAST_SECONDS_WARNING;
 	App->audio->SetLoop(clock_loop, lastSeconds ? 0.6f : 0.0f);
+}
+
+void ModuleGame::LoadMainMenuCanvas()
+{
+	App->renderer->SetBackgroundColor(BLACK);
+	slopSquadLambo = LoadTexture("Assets/bettersloplambo.png");
+}
+
+void ModuleGame::DrawMainMenuCanvas()
+{
+	DrawTextureEx(slopSquadLambo, { (float)GetScreenWidth() / 4, (float)GetScreenHeight() / 10 }, 0, 0.8f, WHITE);
+	DrawText("SlopSquad presents SlopRace", GetScreenWidth() / 4, GetScreenHeight() / 1.2f, 45, YELLOW);
 }
