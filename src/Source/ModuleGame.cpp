@@ -28,7 +28,6 @@ ModuleGame::~ModuleGame()
 {
 }
 
-// Changes the scene: unloads the current one and loads the next one
 void ModuleGame::ChangeScene(SceneID next)
 {
 	CleanUp();
@@ -163,6 +162,7 @@ bool ModuleGame::CleanUp()
 	{
 		LOG("Unloading Main Menu");
 		App->renderer->SetBackgroundColor(RAYWHITE); // default color the level expects
+		UnloadTexture(slopSquadLambo);
 		return true;
 	}
 
@@ -175,7 +175,10 @@ bool ModuleGame::CleanUp()
 
 	if (currentScene == SceneID::LEVEL1)
 	{
-		LOG("Unloading Intro scene");
+		LOG("Unloading Level1 scene");
+
+		App->audio->StopMusic();
+		App->audio->StopLoops();
 
 		if (car != NULL)
 		{
@@ -194,6 +197,19 @@ bool ModuleGame::CleanUp()
 		for (PhysBody* cp : checkpoints)
 			App->physics->DestroyBody(cp);
 		checkpoints.clear();
+
+		for (auto* audio : audios)
+		{
+			App->audio->UnloadFx(*audio);
+			*audio = 0;
+		}
+			
+		for (auto* loop : loops)
+		{
+			App->audio->UnloadLoop(*loop);
+			*loop = 0;
+		}
+			
 
 		background->CleanUp();
 	}
@@ -214,7 +230,13 @@ update_status ModuleGame::Update()
 	if (currentScene == SceneID::MAIN_MENU)
 	{
 		if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
-			ChangeScene(SceneID::CONTROL_MENU);
+		{
+			pendingScene = SceneID::CONTROL_MENU;
+			changeSceneRequested = true;
+		}
+
+		if (IsKeyPressed(KEY_ESCAPE))
+			return UPDATE_STOP;
 
 		return UPDATE_CONTINUE;
 	}
@@ -222,7 +244,17 @@ update_status ModuleGame::Update()
 	if (currentScene == SceneID::CONTROL_MENU)
 	{
 		if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
-			ChangeScene(SceneID::LEVEL1);
+		{
+			pendingScene = SceneID::LEVEL1;
+			changeSceneRequested = true;
+		}
+
+		if (IsKeyPressed(KEY_ESCAPE))
+		{
+			pendingScene = SceneID::MAIN_MENU;
+			changeSceneRequested = true;
+		}
+
 		if (IsKeyPressed(KEY_S))
 			southernText = !southernText;
 
@@ -231,6 +263,12 @@ update_status ModuleGame::Update()
 
 	if (currentScene == SceneID::LEVEL1)
 	{
+		if (IsKeyPressed(KEY_ESCAPE))
+		{
+			pendingScene = SceneID::MAIN_MENU;
+			changeSceneRequested = true;
+		}
+		
 		// The car waits for the GO
 		if (car != NULL && raceState != RaceState::COUNTDOWN)
 			car->Update();
@@ -287,6 +325,12 @@ update_status ModuleGame::Update()
 // PostUpdate: runs after the physics debug draw, so the HUD stays on top
 update_status ModuleGame::PostUpdate()
 {
+	if (changeSceneRequested)
+	{
+		changeSceneRequested = false;
+		ChangeScene(pendingScene);
+	}
+
 	if (currentScene == SceneID::MAIN_MENU)
 	{
 		DrawMainMenuCanvas();
@@ -372,6 +416,24 @@ void ModuleGame::LoadSounds()
 	screech_loop = App->audio->LoadLoop("Assets/Audio/Fx/tire_screech_loop.mp3");
 	scrape_loop = App->audio->LoadLoop("Assets/Audio/Fx/wall_scrape_loop.mp3");
 	clock_loop = App->audio->LoadLoop("Assets/Audio/Fx/clock_ticking.mp3");
+
+	audios.push_back(&checkpoint_fx);
+	audios.push_back(&finish_fx);
+	audios.push_back(&gear_shift_fx);
+	audios.push_back(&brake_fx);
+	audios.push_back(&handbrake_fx);
+	audios.push_back(&crash_hard_fx);
+	audios.push_back(&crash_light_fx);
+	audios.push_back(&countdown_fx);
+	audios.push_back(&win_fx);
+	audios.push_back(&lose_fx);
+	audios.push_back(&restart_fx);
+
+	loops.push_back(&engine_loop);
+	loops.push_back(&reverse_loop);
+	loops.push_back(&screech_loop);
+	loops.push_back(&scrape_loop);
+	loops.push_back(&clock_loop);
 }
 
 void ModuleGame::UpdateCarAudio()
