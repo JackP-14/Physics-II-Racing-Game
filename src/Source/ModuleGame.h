@@ -52,6 +52,7 @@ constexpr float CHECKPOINT_HALF_H_M = 5.5f;
 enum class SceneID
 {
 	MAIN_MENU,
+	CONTROL_MENU,
 	LEVEL1
 };
 
@@ -92,6 +93,8 @@ public:
 	// Scenes
 	void LoadMainMenuCanvas();
 	void DrawMainMenuCanvas();
+
+	void DrawControlMenuCanvas();
 
 public:
 
@@ -145,4 +148,6 @@ private:
 	Background* background = nullptr;
 
 	Texture2D slopSquadLambo;
+
+	bool southernText = false;
 };

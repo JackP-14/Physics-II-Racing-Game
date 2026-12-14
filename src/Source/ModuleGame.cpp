@@ -166,6 +166,13 @@ bool ModuleGame::CleanUp()
 		return true;
 	}
 
+	if (currentScene == SceneID::CONTROL_MENU)
+	{
+		LOG("Unloading Main Menu");
+		App->renderer->SetBackgroundColor(RAYWHITE); // default color the level expects
+		return true;
+	}
+
 	if (currentScene == SceneID::LEVEL1)
 	{
 		LOG("Unloading Intro scene");
@@ -206,9 +213,18 @@ update_status ModuleGame::Update()
 {
 	if (currentScene == SceneID::MAIN_MENU)
 	{
-		// Empty black canvas: ENTER or SPACE starts the first level
+		if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
+			ChangeScene(SceneID::CONTROL_MENU);
+
+		return UPDATE_CONTINUE;
+	}
+
+	if (currentScene == SceneID::CONTROL_MENU)
+	{
 		if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
 			ChangeScene(SceneID::LEVEL1);
+		if (IsKeyPressed(KEY_S))
+			southernText = !southernText;
 
 		return UPDATE_CONTINUE;
 	}
@@ -274,6 +290,11 @@ update_status ModuleGame::PostUpdate()
 	if (currentScene == SceneID::MAIN_MENU)
 	{
 		DrawMainMenuCanvas();
+	}
+
+	if (currentScene == SceneID::CONTROL_MENU)
+	{
+		DrawControlMenuCanvas();
 	}
 		
 	if (currentScene == SceneID::LEVEL1)
@@ -438,12 +459,38 @@ void ModuleGame::UpdateRaceAudio()
 
 void ModuleGame::LoadMainMenuCanvas()
 {
-	App->renderer->SetBackgroundColor(BLACK);
 	slopSquadLambo = LoadTexture("Assets/bettersloplambo.png");
 }
 
 void ModuleGame::DrawMainMenuCanvas()
 {
+	App->renderer->SetBackgroundColor(BLACK);
 	DrawTextureEx(slopSquadLambo, { (float)GetScreenWidth() / 4, (float)GetScreenHeight() / 10 }, 0, 0.8f, WHITE);
 	DrawText("SlopSquad presents SlopRace", GetScreenWidth() / 4, GetScreenHeight() / 1.2f, 45, YELLOW);
+}
+
+void ModuleGame::DrawControlMenuCanvas()
+{
+	App->renderer->SetBackgroundColor(BLACK);
+
+	if (!southernText)
+	{
+		DrawText("READ BEFORE PLAYING", GetScreenWidth() / 4, 70, 45, YELLOW);
+		DrawText("This game is intended to be a realistic 2D racing game.", GetScreenWidth() / 4, 160, 20, YELLOW);
+		DrawText("Therefore, this game uses a sequential gear system with a clutch.", GetScreenWidth() / 4, 200, 20, YELLOW);
+		DrawText("Use WASD to Move the car.", GetScreenWidth() / 4, 240, 20, YELLOW);
+		DrawText("Use SPACE to engage the clutch, then LMB increase gears, RMB to decrease them.", GetScreenWidth() / 4, 280, 20, YELLOW);
+		DrawText("Use LSHIFT to engage the handbrake.", GetScreenWidth() / 4, 320, 20, YELLOW);
+		DrawText("If you don't want to use the gear system, press Y to change it to automatic.", GetScreenWidth() / 4, 360, 20, YELLOW);
+	}
+	else
+	{
+		DrawText("Y'ALL READ THIS FIRST, HEAR?", GetScreenWidth() / 4, 70, 45, YELLOW);
+		DrawText("This here's a real-deal 2D racin' game, sugar.", GetScreenWidth() / 4, 160, 20, YELLOW);
+		DrawText("So we got a sequential gear box with a clutch, just like ol' Betsy.", GetScreenWidth() / 4, 200, 20, YELLOW);
+		DrawText("Use WASD to steer that rig down the road.", GetScreenWidth() / 4, 240, 20, YELLOW);
+		DrawText("Hold SPACE for the clutch, then LMB to shift up an' RMB to shift down.", GetScreenWidth() / 4, 280, 20, YELLOW);
+		DrawText("Hold LSHIFT to yank that handbrake, darlin'.", GetScreenWidth() / 4, 320, 20, YELLOW);
+		DrawText("Ain't fixin' to mess with gears? Press Y an' she'll shift herself.", GetScreenWidth() / 4, 360, 20, YELLOW);
+	}
 }
