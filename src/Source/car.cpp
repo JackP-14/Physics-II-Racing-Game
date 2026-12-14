@@ -40,7 +40,8 @@ Car::Car(ModulePhysics* physics, float x_m, float y_m)
 	b2MassData md;
 	md.mass = CAR_MASS_KG;
 	md.center.SetZero();
-	md.I = CAR_MASS_KG * distFront * distRear * 0.6f;
+	// Yaw inertia of a uniform rectangle: m * (L^2 + W^2) / 12 (~2400 kg*m^2, like a real car)
+	md.I = CAR_MASS_KG * (CAR_LENGTH_M * CAR_LENGTH_M + CAR_WIDTH_M * CAR_WIDTH_M) / 12.0f;
 	body->body->SetMassData(&md);
 }
 
@@ -54,6 +55,12 @@ void Car::Update()
 		autoGearbox = !autoGearbox;
 		if (autoGearbox && currentGear == 1) currentGear = 2; // neutral -> 1st
 		TraceLog(LOG_INFO, "Automatic transmission: %s", autoGearbox ? "ON" : "OFF");
+	}
+
+	if (IsKeyPressed(KEY_T) || (IsGamepadAvailable(PAD) && IsGamepadButtonPressed(PAD, GAMEPAD_BUTTON_LEFT_FACE_UP)))
+	{
+		tractionControl = !tractionControl;
+		TraceLog(LOG_INFO, "Traction control: %s", tractionControl ? "ON" : "OFF");
 	}
 
 	handbrake = IsKeyDown(KEY_LEFT_SHIFT) || (IsGamepadAvailable(PAD) && IsGamepadButtonDown(PAD, GAMEPAD_BUTTON_RIGHT_TRIGGER_1));
@@ -200,15 +207,21 @@ void Car::ResolveForces()
 	float velLongitudinal = velRearAxle.x;
 	float signDirection = (fabsf(velLongitudinal) < 0.1f) ? 0.0f : (velLongitudinal > 0.0f ? 1.0f : -1.0f);
 	float brake = brakeInput * fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT);
+	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * Nr;
+	float alphaR = atan2f(velRearAxle.y, fmaxf(fabsf(velRearAxle.x), 1.0f));
+
+	float driveForce = CalculateTorque() / (wheelDiameter * 0.5f);
+	if (tractionControl && !handbrake)
+		driveForce = LimitTraction(driveForce, alphaR, velRearAxle.y, mass * distFront / wheelBaseLongitude, maxGripForceRearAxle);
+
 	float forceForwardFront = -signDirection * brake * brakeBias;
-	float forceForwardRear = CalculateTorque() / (wheelDiameter * 0.5f) - signDirection * brake * (1.0f - brakeBias);
+	float forceForwardRear = driveForce - signDirection * brake * (1.0f - brakeBias);
 
 	if (handbrake) {
 		float hb = fminf(brakeForce, mass * fabsf(velLongitudinal) / PHYSICS_DT);
 		forceForwardRear -= signDirection * hb;
 	}
 
-	float maxGripForce = tireMu * Nf, maxGripForceRearAxle = tireMu * Nr;
 	float maxLongFront = maxGripForce * longGripShare;
 	float maxLongRear = maxGripForceRearAxle * longGripShare;
 	forceForwardFront = fmaxf(-maxLongFront, fminf(forceForwardFront, maxLongFront));
@@ -216,7 +229,6 @@ void Car::ResolveForces()
 
 	// lateral: slip angle + friction circle
 	float alphaF = atan2f(vfLat, fmaxf(fabsf(vfLong), 1.0f));
-	float alphaR = atan2f(velRearAxle.y, fmaxf(fabsf(velRearAxle.x), 1.0f));
 	float forceLateralFront = TireLateral(alphaF, vfLat, mass * distRear / wheelBaseLongitude, sqrtf(fmaxf(maxGripForce * maxGripForce - forceForwardFront * forceForwardFront, 0.0f)));
 	float forceLateralRear = TireLateral(alphaR, velRearAxle.y, mass * distFront / wheelBaseLongitude, sqrtf(fmaxf(maxGripForceRearAxle * maxGripForceRearAxle - forceForwardRear * forceForwardRear, 0.0f)));
 	drifting = fabsf(alphaR) > 0.50f;
@@ -348,6 +360,21 @@ float Car::EvaluateCurve(float rpm)
 		float x = rpm - h;
 		return logf(x) / logf(b) * c;
 	}
+}
+
+// Traction control: the rear tyres share their grip between pushing and cornering (friction circle).
+// The engine only gets the grip the corner does not need, so the rear does not let go when you accelerate while turning
+float Car::LimitTraction(float drive, float alphaR, float vLatRear, float rearAxleMass, float maxRear)
+{
+	float latNeeded = fabsf(TireLateral(alphaR, vLatRear, rearAxleMass, maxRear));
+	float available = sqrtf(fmaxf(maxRear * maxRear - latNeeded * latNeeded, 0.0f));
+
+	// rear already past the tyre peak: cut power harder so it grips again
+	float slip = fabsf(alphaR);
+	if (slip > tcsSlip) available *= fmaxf(0.0f, 1.0f - (slip - tcsSlip) / tcsSlip);
+
+	available = fmaxf(available, tcsMinShare * maxRear); // always some power to get out of the corner
+	return fmaxf(-available, fminf(drive, available));
 }
 
 float Car::TireLateral(float alpha, float vLat, float axleMass, float maxF)

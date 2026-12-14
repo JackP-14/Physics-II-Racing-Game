@@ -32,6 +32,7 @@ public:
 	float EvaluateCurve(float rpm);
 
 	float TireLateral(float alpha, float vLat, float axleMass, float maxF);
+	float LimitTraction(float drive, float alphaR, float vLatRear, float rearAxleMass, float maxRear);
 
 private:
 	//float mass = 1500.0f;
@@ -69,4 +70,9 @@ private:
 
 	bool drifting = false;
 	bool handbrake = false;
+
+	// Traction control (T / d-pad up): ON by default
+	bool tractionControl = true;
+	float tcsSlip = 0.15f;      // rear slip angle (rad) where power starts being cut, just under the tyre peak
+	float tcsMinShare = 0.15f;  // power never drops below this share of the rear grip
 };
