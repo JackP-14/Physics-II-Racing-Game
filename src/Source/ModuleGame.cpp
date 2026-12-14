@@ -38,8 +38,8 @@ bool ModuleGame::Start()
 	background = new Background(App->renderer, App->physics);
 	if (!background->Start()) LOG("Could not load background");
 
-	checkpoint_fx = App->audio->LoadFx("Assets/checkpoint.wav");
-	finish_fx = App->audio->LoadFx("Assets/finish.wav");
+	LoadSounds();
+	App->audio->PlayMusic("Assets/Audio/Music/race_theme.mp3");
 
 	car =new Car(App->physics, CAR_SPAWN_X_M, CAR_SPAWN_Y_M);
 
@@ -60,16 +60,29 @@ bool ModuleGame::Start()
 
 // Race timer ------------------------------------------
 
-// (Re)starts the race: car back to the spawn (stopped, neutral, idle), and the timer from 0
+// (Re)starts the race: car back to the spawn (stopped, neutral, idle) and the 3-2-1-GO countdown.
+// The race timer starts from 0 when the countdown ends
 void ModuleGame::StartRace()
 {
 	if (car != NULL)
+	{
 		car->Reset(CAR_SPAWN_X_M, CAR_SPAWN_Y_M, 0.0f);
+		last_gear = car->GetGear();
+	}
 
-	raceState = RaceState::RACING;
+	raceState = RaceState::COUNTDOWN;
 	finishTime = 0.0f;
 	checkpointsPassed = 0;
+	countdownTimer.Start();
 	raceTimer.Start();
+
+	// sounds start clean: nothing remembered from the last race
+	was_braking = was_handbrake = false;
+	last_velocity = b2Vec2(0.0f, 0.0f);
+	impact_cooldown = 0.0f;
+	App->audio->StopLoops();
+	App->audio->SetMusicLevel(0.3f);
+	App->audio->PlayFx(countdown_fx, 0, 0.8f);
 }
 
 // Ends the race with the given time: win if it is within the limit
@@ -77,6 +90,9 @@ void ModuleGame::FinishRace(float time)
 {
 	finishTime = time;
 	raceState = (time <= RACE_TIME_LIMIT) ? RaceState::WON : RaceState::LOST;
+
+	App->audio->PlayFx(raceState == RaceState::WON ? win_fx : lose_fx, 0, 0.9f);
+	App->audio->SetMusicLevel(0.12f); // music goes down so the result is heard
 	TraceLog(LOG_INFO, "RACE OVER: %s in %.2f s (limit %.2f s)",
 		raceState == RaceState::WON ? "WIN" : "LOSE", finishTime, RACE_TIME_LIMIT);
 }
@@ -84,17 +100,31 @@ void ModuleGame::FinishRace(float time)
 // Timer while racing, result when the race is over. Screen space (not affected by the camera)
 void ModuleGame::DrawRaceHUD() const
 {
-	const char* timeText = (raceState == RaceState::RACING)
-		? TextFormat("TIME %.2f / %.2f", (float)raceTimer.ReadSec(), RACE_TIME_LIMIT)
-		: TextFormat("TIME %.2f / %.2f", finishTime, RACE_TIME_LIMIT);
+	float shownTime = 0.0f;
+	if (raceState == RaceState::RACING) shownTime = (float)raceTimer.ReadSec();
+	else if (raceState != RaceState::COUNTDOWN) shownTime = finishTime;
+	const char* timeText = TextFormat("TIME %.2f / %.2f", shownTime, RACE_TIME_LIMIT);
 	int fontSize = 30;
-	DrawText(timeText, SCREEN_WIDTH / 2 - MeasureText(timeText, fontSize) / 2, 10, fontSize, BLACK);
+	bool lastSeconds = raceState == RaceState::RACING && RACE_TIME_LIMIT - shownTime <= LAST_SECONDS_WARNING;
+	DrawText(timeText, SCREEN_WIDTH / 2 - MeasureText(timeText, fontSize) / 2, 10, fontSize, lastSeconds ? RED : BLACK);
 
 	const char* cpText = TextFormat("CHECKPOINTS %d / %d", checkpointsPassed, (int)checkpoints.size());
 	int smallSize = 20;
 	DrawText(cpText, SCREEN_WIDTH / 2 - MeasureText(cpText, smallSize) / 2, 10 + fontSize + 5, smallSize, BLACK);
 
-	if (raceState == RaceState::RACING) return;
+	// 3-2-1 during the countdown, GO! for the first second of the race
+	const char* countText = NULL;
+	if (raceState == RaceState::COUNTDOWN)
+		countText = TextFormat("%d", (int)ceilf(COUNTDOWN_TIME - (float)countdownTimer.ReadSec()));
+	else if (raceState == RaceState::RACING && raceTimer.ReadSec() < 1.0)
+		countText = "GO!";
+	if (countText != NULL)
+	{
+		int countSize = 120;
+		DrawText(countText, SCREEN_WIDTH / 2 - MeasureText(countText, countSize) / 2, SCREEN_HEIGHT / 2 - countSize, countSize, ORANGE);
+	}
+
+	if (raceState == RaceState::RACING || raceState == RaceState::COUNTDOWN) return;
 
 	const char* resultText = (raceState == RaceState::WON) ? "YOU WIN!" : "TIME OUT";
 	Color resultColor = (raceState == RaceState::WON) ? GREEN : RED;
@@ -143,15 +173,29 @@ void ModuleGame::UpdateCamera() {
 // Update: car, race timer, camera, map editor and background
 update_status ModuleGame::Update()
 {
-	if (car != NULL)
+	// The car waits for the GO
+	if (car != NULL && raceState != RaceState::COUNTDOWN)
 		car->Update();
+
+	if (raceState == RaceState::COUNTDOWN && countdownTimer.ReadSec() >= COUNTDOWN_TIME)
+	{
+		raceState = RaceState::RACING;
+		raceTimer.Start();
+	}
 
 	// Race timer: out of time before reaching the finish line -> lose
 	if (raceState == RaceState::RACING && raceTimer.ReadSec() > RACE_TIME_LIMIT)
 		FinishRace((float)raceTimer.ReadSec());
 
 	if (IsKeyPressed(KEY_R))
+	{
+		App->audio->PlayFx(restart_fx, 0, 0.7f);
 		StartRace();
+	}
+
+	UpdateCarAudio();
+	UpdateCollisionAudio();
+	UpdateRaceAudio();
 
 	for (Car* c : cars)
 	{
@@ -227,5 +271,116 @@ void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 		App->audio->PlayFx(finish_fx);
 		FinishRace((float)raceTimer.ReadSec());
 	}
+}
+
+// Sound ------------------------------------------------
+
+static float Clamp01(float v)
+{
+	return fmaxf(0.0f, fminf(v, 1.0f));
+}
+
+void ModuleGame::LoadSounds()
+{
+	checkpoint_fx = App->audio->LoadFx("Assets/checkpoint.wav");
+	finish_fx = App->audio->LoadFx("Assets/finish.wav");
+	gear_shift_fx = App->audio->LoadFx("Assets/Audio/Fx/gear_shift.mp3");
+	brake_fx = App->audio->LoadFx("Assets/Audio/Fx/brake_skid.mp3");
+	handbrake_fx = App->audio->LoadFx("Assets/Audio/Fx/handbrake.mp3");
+	crash_hard_fx = App->audio->LoadFx("Assets/Audio/Fx/crash_hard.mp3");
+	crash_light_fx = App->audio->LoadFx("Assets/Audio/Fx/crash_light.mp3");
+	countdown_fx = App->audio->LoadFx("Assets/Audio/Fx/countdown_start.mp3");
+	win_fx = App->audio->LoadFx("Assets/Audio/Fx/race_win.mp3");
+	lose_fx = App->audio->LoadFx("Assets/Audio/Fx/race_lose.mp3");
+	restart_fx = App->audio->LoadFx("Assets/Audio/Fx/restart_whoosh.mp3");
+
+	engine_loop = App->audio->LoadLoop("Assets/Audio/Fx/engine_loop.mp3");
+	reverse_loop = App->audio->LoadLoop("Assets/Audio/Fx/reverse_beep.mp3");
+	screech_loop = App->audio->LoadLoop("Assets/Audio/Fx/tire_screech_loop.mp3");
+	scrape_loop = App->audio->LoadLoop("Assets/Audio/Fx/wall_scrape_loop.mp3");
+	clock_loop = App->audio->LoadLoop("Assets/Audio/Fx/clock_ticking.mp3");
+}
+
+void ModuleGame::UpdateCarAudio()
+{
+	if (car == NULL) return;
+
+	float speed = car->body->body->GetLinearVelocity().Length();
+
+	// Engine: the pitch follows the rpm. With the clutch pressed the rpm rise freely with the throttle,
+	// so the engine revs on its own; more throttle sounds louder
+	float rpm01 = (car->GetRpm() - car->GetIdleRpm()) / (car->GetRedLine() - car->GetIdleRpm());
+	rpm01 = fmaxf(0.0f, fminf(rpm01, 1.2f));
+	App->audio->SetLoop(engine_loop, 0.35f + 0.4f * car->GetGas(), 0.7f + 1.3f * rpm01);
+
+	// Gear change (manual or automatic): mechanical clunk
+	int gear = car->GetGear();
+	if (gear != last_gear)
+	{
+		App->audio->PlayFx(gear_shift_fx, 0, 0.6f);
+		last_gear = gear;
+	}
+
+	// Reverse gear: back-up beeps while it is engaged
+	App->audio->SetLoop(reverse_loop, (gear == 0) ? 0.3f : 0.0f);
+
+	// Tyres: they squeal once the slip angle passes the grip peak (~12 deg), louder the more it slides
+	float slide = Clamp01((car->GetSlip() - 0.15f) / 0.35f) * Clamp01((speed - 2.0f) / 6.0f);
+	App->audio->SetLoop(screech_loop, 0.7f * slide, 0.9f + 0.2f * slide);
+
+	// Brake: skid when the pedal is stamped at speed
+	bool braking = car->GetBrake() > 0.5f;
+	if (braking && !was_braking && speed > 8.0f && gear != 0)
+		App->audio->PlayFx(brake_fx, 0, 0.7f);
+	was_braking = braking;
+
+	// Handbrake: lever pulled
+	bool handbrake = car->IsHandbrake();
+	if (handbrake && !was_handbrake)
+		App->audio->PlayFx(handbrake_fx, 0, 0.6f);
+	was_handbrake = handbrake;
+}
+
+void ModuleGame::UpdateCollisionAudio()
+{
+	if (car == NULL) return;
+
+	b2Body* b = car->body->body;
+
+	// Touching a wall: any real contact (the checkpoints and the finish line are sensors)
+	bool touching = false;
+	for (b2ContactEdge* edge = b->GetContactList(); edge != NULL; edge = edge->next)
+	{
+		b2Contact* contact = edge->contact;
+		if (contact->IsTouching() && !contact->GetFixtureA()->IsSensor() && !contact->GetFixtureB()->IsSensor())
+		{
+			touching = true;
+			break;
+		}
+	}
+
+	// Hit: the velocity jumps in one step much more than the tyres could do (~0.3 m/s per step).
+	// Bigger jump, louder; a strong one is a crash
+	b2Vec2 v = b->GetLinearVelocity();
+	float dv = (v - last_velocity).Length();
+	last_velocity = v;
+	impact_cooldown = fmaxf(0.0f, impact_cooldown - PHYSICS_DT);
+
+	if (touching && dv > 1.5f && impact_cooldown <= 0.0f)
+	{
+		App->audio->PlayFx((dv > 6.0f) ? crash_hard_fx : crash_light_fx, 0, fmaxf(0.3f, Clamp01(dv / 8.0f)));
+		impact_cooldown = 0.3f;
+	}
+
+	// Scraping along the wall while it keeps touching and moving
+	float speed = v.Length();
+	App->audio->SetLoop(scrape_loop, (touching && speed > 1.5f) ? fminf(0.2f + speed / 20.0f, 0.8f) : 0.0f);
+}
+
+void ModuleGame::UpdateRaceAudio()
+{
+	// Clock ticking in the last seconds of the race
+	bool lastSeconds = raceState == RaceState::RACING && RACE_TIME_LIMIT - raceTimer.ReadSec() <= LAST_SECONDS_WARNING;
+	App->audio->SetLoop(clock_loop, lastSeconds ? 0.6f : 0.0f);
 }
 

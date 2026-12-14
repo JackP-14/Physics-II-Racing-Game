@@ -141,6 +141,7 @@ void Car::Reset(float x_m, float y_m, float angle_rad)
 	longAccel = 0.0f;
 	resultantForce = 0.0f;
 	drifting = false;
+	slipFront = slipRear = 0.0f;
 }
 
 b2Vec2 Car::GetForwardDirection()
@@ -220,6 +221,8 @@ void Car::ResolveForces()
 	float forceLateralFront = TireLateral(alphaF, vfLat, mass * distRear / wheelBaseLongitude, sqrtf(fmaxf(maxGripForce * maxGripForce - forceForwardFront * forceForwardFront, 0.0f)));
 	float forceLateralRear = TireLateral(alphaR, velRearAxle.y, mass * distFront / wheelBaseLongitude, sqrtf(fmaxf(maxGripForceRearAxle * maxGripForceRearAxle - forceForwardRear * forceForwardRear, 0.0f)));
 	drifting = fabsf(alphaR) > 0.50f;
+	slipFront = alphaF;
+	slipRear = alphaR;
 
 	// apply at each axle (this is what makes the car turn)
 	b2Vec2 fFront(forceForwardFront * cosSteerAngle - forceLateralFront * sinSteerAngle, forceForwardFront * sinSteerAngle + forceLateralFront * cosSteerAngle);

@@ -3,6 +3,8 @@
 #include "Module.h"
 #include "entity.h"
 
+#include <math.h>
+
 class PhysBody;
 class ModulePhysics;
 class ModuleRender;
@@ -32,6 +34,16 @@ public:
 	float EvaluateCurve(float rpm);
 
 	float TireLateral(float alpha, float vLat, float axleMass, float maxF);
+
+	// Read-only state for the car sounds (ModuleGame)
+	float GetRpm() const { return rpm; }
+	float GetIdleRpm() const { return idleRpm; }
+	float GetRedLine() const { return redLine; }
+	float GetGas() const { return gasInput; }
+	float GetBrake() const { return brakeInput; }
+	int GetGear() const { return currentGear; } // 0 reverse, 1 neutral, 2.. forward gears
+	bool IsHandbrake() const { return handbrake; }
+	float GetSlip() const { return fmaxf(fabsf(slipFront), fabsf(slipRear)); } // biggest tyre slip angle (rad)
 
 private:
 	//float mass = 1500.0f;
@@ -68,5 +80,6 @@ private:
 	float autoShiftCooldown = 0.6f;
 
 	bool drifting = false;
+	float slipFront = 0, slipRear = 0;
 	bool handbrake = false;
 };

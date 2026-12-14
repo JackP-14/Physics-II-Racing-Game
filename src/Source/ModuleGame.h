@@ -25,6 +25,10 @@ class PhysicEntity;
 // The finish line only counts after passing every checkpoint, in order.
 constexpr float RACE_TIME_LIMIT = 40.0f;
 
+// 3-2-1-GO before the race timer starts (the car cannot move), and the clock ticks in the last seconds
+constexpr float COUNTDOWN_TIME = 3.0f;
+constexpr float LAST_SECONDS_WARNING = 10.0f;
+
 // All positions in METERS, measured on Assets/track_walls.txt (meters_per_texel 0.0759).
 // If the map scale changes (keys / and ]) these do NOT follow it: measure them again.
 
@@ -46,6 +50,7 @@ constexpr float CHECKPOINT_HALF_H_M = 5.5f;
 
 enum class RaceState
 {
+	COUNTDOWN,// 3-2-1-GO, the car waits
 	RACING,   // timer running
 	WON,      // crossed the line in time
 	LOST      // time ran out (or crossed too late)
@@ -70,6 +75,12 @@ public:
 
 	void OnCollision(PhysBody* bodyA, PhysBody* bodyB) override;
 
+	// Sound
+	void LoadSounds();
+	void UpdateCarAudio();       // engine, gears, reverse, tyres, brakes
+	void UpdateCollisionAudio(); // hits and scraping against the walls
+	void UpdateRaceAudio();      // last seconds clock
+
 public:
 
 	bool player_centered_camera;
@@ -83,12 +94,36 @@ public:
 
 	// Race state
 	Timer raceTimer;
-	RaceState raceState = RaceState::RACING;
+	Timer countdownTimer;
+	RaceState raceState = RaceState::COUNTDOWN;
 	float finishTime = 0.0f; // seconds, valid when the race is over
 
 	// Sound effects (ids from ModuleAudio::LoadFx, 0 = not loaded)
 	unsigned int checkpoint_fx = 0;
 	unsigned int finish_fx = 0;
+	unsigned int gear_shift_fx = 0;
+	unsigned int brake_fx = 0;
+	unsigned int handbrake_fx = 0;
+	unsigned int crash_hard_fx = 0;
+	unsigned int crash_light_fx = 0;
+	unsigned int countdown_fx = 0;
+	unsigned int win_fx = 0;
+	unsigned int lose_fx = 0;
+	unsigned int restart_fx = 0;
+
+	// Looping sounds (ids from ModuleAudio::LoadLoop, 0 = not loaded)
+	unsigned int engine_loop = 0;
+	unsigned int reverse_loop = 0;
+	unsigned int screech_loop = 0;
+	unsigned int scrape_loop = 0;
+	unsigned int clock_loop = 0;
+
+	// What the sounds remember from the last frame
+	int last_gear = 1;
+	bool was_braking = false;
+	bool was_handbrake = false;
+	b2Vec2 last_velocity = { 0.0f, 0.0f };
+	float impact_cooldown = 0.0f;
 
 	Car* car;
 	std::vector<Car*> cars;
