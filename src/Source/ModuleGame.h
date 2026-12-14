@@ -48,6 +48,13 @@ constexpr float CHECKPOINT_Y_M = 81.9f;
 constexpr float CHECKPOINT_HALF_W_M = 0.25f;
 constexpr float CHECKPOINT_HALF_H_M = 5.5f;
 
+// Scenes ----------------------------------------------------
+enum class SceneID
+{
+	MAIN_MENU,
+	LEVEL1
+};
+
 enum class RaceState
 {
 	COUNTDOWN,// 3-2-1-GO, the car waits
@@ -63,6 +70,7 @@ public:
 	~ModuleGame();
 
 	bool Start();
+	void ChangeScene(SceneID next); // CleanUp() of the current scene + Start() of the next one
 	void UpdateCamera();
 	update_status Update();
 	update_status PostUpdate() override;
@@ -82,6 +90,8 @@ public:
 	void UpdateRaceAudio();      // last seconds clock
 
 public:
+
+	SceneID currentScene = SceneID::MAIN_MENU; // the game starts in the main menu
 
 	bool player_centered_camera;
 
@@ -130,6 +140,3 @@ public:
 private:
 	Background* background = nullptr;
 };
-
-
-
