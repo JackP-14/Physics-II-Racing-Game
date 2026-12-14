@@ -25,17 +25,20 @@ public:
 
 	// Load a sound in memory
 	unsigned int LoadFx(const char* path);
+	void UnloadFx(unsigned int id);
 
 	// Play a previously loaded sound (volume 0..1)
 	bool PlayFx(unsigned int fx, int repeat = 0, float volume = 1.0f);
 
 	// Load a sound that loops with no gap (engine, tyres...). It starts silent
 	unsigned int LoadLoop(const char* path);
+	void UnloadLoop(unsigned int id);
 
 	// Call it every frame: volume 0 pauses the loop, pitch 1 is the normal speed
 	void SetLoop(unsigned int loop, float volume, float pitch = 1.0f);
 
 	// Silence every loop (race restart, game over...)
+	void StopMusic();
 	void StopLoops();
 
 private:

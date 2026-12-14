@@ -38,6 +38,7 @@ bool ModuleWindow::Init()
 
     SetConfigFlags(flags);
 	InitWindow(width, height, TITLE);
+	SetExitKey(KEY_NULL);
 
 	return ret;
 }

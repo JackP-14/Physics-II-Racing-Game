@@ -52,6 +52,7 @@ constexpr float CHECKPOINT_HALF_H_M = 5.5f;
 enum class SceneID
 {
 	MAIN_MENU,
+	CONTROL_MENU,
 	LEVEL1
 };
 
@@ -93,6 +94,8 @@ public:
 	void LoadMainMenuCanvas();
 	void DrawMainMenuCanvas();
 
+	void DrawControlMenuCanvas();
+
 public:
 
 	SceneID currentScene = SceneID::MAIN_MENU; // the game starts in the main menu
@@ -113,6 +116,7 @@ public:
 	float finishTime = 0.0f; // seconds, valid when the race is over
 
 	// Sound effects (ids from ModuleAudio::LoadFx, 0 = not loaded)
+	std::vector<unsigned int*> audios;
 	unsigned int checkpoint_fx = 0;
 	unsigned int finish_fx = 0;
 	unsigned int gear_shift_fx = 0;
@@ -126,6 +130,7 @@ public:
 	unsigned int restart_fx = 0;
 
 	// Looping sounds (ids from ModuleAudio::LoadLoop, 0 = not loaded)
+	std::vector<unsigned int*> loops;
 	unsigned int engine_loop = 0;
 	unsigned int reverse_loop = 0;
 	unsigned int screech_loop = 0;
@@ -145,4 +150,9 @@ private:
 	Background* background = nullptr;
 
 	Texture2D slopSquadLambo;
+
+	bool southernText = false;
+
+	SceneID pendingScene;
+	bool changeSceneRequested = false;
 };

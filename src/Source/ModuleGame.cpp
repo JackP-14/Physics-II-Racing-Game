@@ -28,7 +28,6 @@ ModuleGame::~ModuleGame()
 {
 }
 
-// Changes the scene: unloads the current one and loads the next one
 void ModuleGame::ChangeScene(SceneID next)
 {
 	CleanUp();
@@ -163,12 +162,23 @@ bool ModuleGame::CleanUp()
 	{
 		LOG("Unloading Main Menu");
 		App->renderer->SetBackgroundColor(RAYWHITE); // default color the level expects
+		UnloadTexture(slopSquadLambo);
+		return true;
+	}
+
+	if (currentScene == SceneID::CONTROL_MENU)
+	{
+		LOG("Unloading Main Menu");
+		App->renderer->SetBackgroundColor(RAYWHITE); // default color the level expects
 		return true;
 	}
 
 	if (currentScene == SceneID::LEVEL1)
 	{
-		LOG("Unloading Intro scene");
+		LOG("Unloading Level1 scene");
+
+		App->audio->StopMusic();
+		App->audio->StopLoops();
 
 		if (car != NULL)
 		{
@@ -188,6 +198,19 @@ bool ModuleGame::CleanUp()
 			App->physics->DestroyBody(cp);
 		checkpoints.clear();
 
+		for (auto* audio : audios)
+		{
+			App->audio->UnloadFx(*audio);
+			*audio = 0;
+		}
+			
+		for (auto* loop : loops)
+		{
+			App->audio->UnloadLoop(*loop);
+			*loop = 0;
+		}
+			
+
 		background->CleanUp();
 	}
 
@@ -206,15 +229,46 @@ update_status ModuleGame::Update()
 {
 	if (currentScene == SceneID::MAIN_MENU)
 	{
-		// Empty black canvas: ENTER or SPACE starts the first level
 		if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
-			ChangeScene(SceneID::LEVEL1);
+		{
+			pendingScene = SceneID::CONTROL_MENU;
+			changeSceneRequested = true;
+		}
+
+		if (IsKeyPressed(KEY_ESCAPE))
+			return UPDATE_STOP;
+
+		return UPDATE_CONTINUE;
+	}
+
+	if (currentScene == SceneID::CONTROL_MENU)
+	{
+		if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
+		{
+			pendingScene = SceneID::LEVEL1;
+			changeSceneRequested = true;
+		}
+
+		if (IsKeyPressed(KEY_ESCAPE))
+		{
+			pendingScene = SceneID::MAIN_MENU;
+			changeSceneRequested = true;
+		}
+
+		if (IsKeyPressed(KEY_S))
+			southernText = !southernText;
 
 		return UPDATE_CONTINUE;
 	}
 
 	if (currentScene == SceneID::LEVEL1)
 	{
+		if (IsKeyPressed(KEY_ESCAPE))
+		{
+			pendingScene = SceneID::MAIN_MENU;
+			changeSceneRequested = true;
+		}
+		
 		// The car waits for the GO
 		if (car != NULL && raceState != RaceState::COUNTDOWN)
 			car->Update();
@@ -271,9 +325,20 @@ update_status ModuleGame::Update()
 // PostUpdate: runs after the physics debug draw, so the HUD stays on top
 update_status ModuleGame::PostUpdate()
 {
+	if (changeSceneRequested)
+	{
+		changeSceneRequested = false;
+		ChangeScene(pendingScene);
+	}
+
 	if (currentScene == SceneID::MAIN_MENU)
 	{
 		DrawMainMenuCanvas();
+	}
+
+	if (currentScene == SceneID::CONTROL_MENU)
+	{
+		DrawControlMenuCanvas();
 	}
 		
 	if (currentScene == SceneID::LEVEL1)
@@ -351,6 +416,24 @@ void ModuleGame::LoadSounds()
 	screech_loop = App->audio->LoadLoop("Assets/Audio/Fx/tire_screech_loop.mp3");
 	scrape_loop = App->audio->LoadLoop("Assets/Audio/Fx/wall_scrape_loop.mp3");
 	clock_loop = App->audio->LoadLoop("Assets/Audio/Fx/clock_ticking.mp3");
+
+	audios.push_back(&checkpoint_fx);
+	audios.push_back(&finish_fx);
+	audios.push_back(&gear_shift_fx);
+	audios.push_back(&brake_fx);
+	audios.push_back(&handbrake_fx);
+	audios.push_back(&crash_hard_fx);
+	audios.push_back(&crash_light_fx);
+	audios.push_back(&countdown_fx);
+	audios.push_back(&win_fx);
+	audios.push_back(&lose_fx);
+	audios.push_back(&restart_fx);
+
+	loops.push_back(&engine_loop);
+	loops.push_back(&reverse_loop);
+	loops.push_back(&screech_loop);
+	loops.push_back(&scrape_loop);
+	loops.push_back(&clock_loop);
 }
 
 void ModuleGame::UpdateCarAudio()
@@ -438,12 +521,38 @@ void ModuleGame::UpdateRaceAudio()
 
 void ModuleGame::LoadMainMenuCanvas()
 {
-	App->renderer->SetBackgroundColor(BLACK);
 	slopSquadLambo = LoadTexture("Assets/bettersloplambo.png");
 }
 
 void ModuleGame::DrawMainMenuCanvas()
 {
+	App->renderer->SetBackgroundColor(BLACK);
 	DrawTextureEx(slopSquadLambo, { (float)GetScreenWidth() / 4, (float)GetScreenHeight() / 10 }, 0, 0.8f, WHITE);
 	DrawText("SlopSquad presents SlopRace", GetScreenWidth() / 4, GetScreenHeight() / 1.2f, 45, YELLOW);
+}
+
+void ModuleGame::DrawControlMenuCanvas()
+{
+	App->renderer->SetBackgroundColor(BLACK);
+
+	if (!southernText)
+	{
+		DrawText("READ BEFORE PLAYING", GetScreenWidth() / 4, 70, 45, YELLOW);
+		DrawText("This game is intended to be a realistic 2D racing game.", GetScreenWidth() / 4, 160, 20, YELLOW);
+		DrawText("Therefore, this game uses a sequential gear system with a clutch.", GetScreenWidth() / 4, 200, 20, YELLOW);
+		DrawText("Use WASD to Move the car.", GetScreenWidth() / 4, 240, 20, YELLOW);
+		DrawText("Use SPACE to engage the clutch, then LMB increase gears, RMB to decrease them.", GetScreenWidth() / 4, 280, 20, YELLOW);
+		DrawText("Use LSHIFT to engage the handbrake.", GetScreenWidth() / 4, 320, 20, YELLOW);
+		DrawText("If you don't want to use the gear system, press Y to change it to automatic.", GetScreenWidth() / 4, 360, 20, YELLOW);
+	}
+	else
+	{
+		DrawText("Y'ALL READ THIS FIRST, HEAR?", GetScreenWidth() / 4, 70, 45, YELLOW);
+		DrawText("This here's a real-deal 2D racin' game, sugar.", GetScreenWidth() / 4, 160, 20, YELLOW);
+		DrawText("So we got a sequential gear box with a clutch, just like ol' Betsy.", GetScreenWidth() / 4, 200, 20, YELLOW);
+		DrawText("Use WASD to steer that rig down the road.", GetScreenWidth() / 4, 240, 20, YELLOW);
+		DrawText("Hold SPACE for the clutch, then LMB to shift up an' RMB to shift down.", GetScreenWidth() / 4, 280, 20, YELLOW);
+		DrawText("Hold LSHIFT to yank that handbrake, darlin'.", GetScreenWidth() / 4, 320, 20, YELLOW);
+		DrawText("Ain't fixin' to mess with gears? Press Y an' she'll shift herself.", GetScreenWidth() / 4, 360, 20, YELLOW);
+	}
 }

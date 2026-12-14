@@ -139,6 +139,15 @@ unsigned int ModuleAudio::LoadFx(const char* path)
 	return ret;
 }
 
+void ModuleAudio::UnloadFx(unsigned int id)
+{
+	if (id == 0 || id > fx_count) return;
+
+	StopSound(fx[id - 1]);
+	UnloadSound(fx[id - 1]);
+	fx[id - 1] = Sound{ 0 };
+}
+
 // Play WAV
 bool ModuleAudio::PlayFx(unsigned int id, int repeat, float volume)
 {
@@ -186,6 +195,15 @@ unsigned int ModuleAudio::LoadLoop(const char* path)
 	return loop_count; // 1-based like LoadFx
 }
 
+void ModuleAudio::UnloadLoop(unsigned int id)
+{
+	if (id == 0 || id > loop_count) return;
+
+	StopMusicStream(loops[id - 1]);
+	UnloadMusicStream(loops[id - 1]);
+	loops[id - 1] = Music{ 0 };
+}
+
 void ModuleAudio::SetLoop(unsigned int id, float volume, float pitch)
 {
 	if (IsEnabled() == false || id == 0 || id > loop_count)
@@ -211,6 +229,16 @@ void ModuleAudio::SetLoop(unsigned int id, float volume, float pitch)
 			PlayMusicStream(loops[i]);
 			loop_started[i] = true;
 		}
+	}
+}
+
+void ModuleAudio::StopMusic()
+{
+	if (IsMusicReady(music))
+	{
+		StopMusicStream(music);
+		UnloadMusicStream(music);
+		music = Music{ 0 };
 	}
 }
 
