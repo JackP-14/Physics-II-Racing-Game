@@ -59,6 +59,7 @@ bool ModuleGame::Start()
 		App->audio->PlayMusic("Assets/Audio/Music/race_theme.mp3");
 
 		car = new Car(App->physics, CAR_SPAWN_X_M, CAR_SPAWN_Y_M);
+		carTexture = LoadTexture("Assets/slopRedLambo.png");
 
 		// Finish line and checkpoints: static sensors (METERS), positions in ModuleGame.h
 		finishLine = App->physics->CreateRectangleSensorMeters(FINISH_X_M, FINISH_Y_M, FINISH_HALF_W_M, FINISH_HALF_H_M);
@@ -183,6 +184,7 @@ bool ModuleGame::CleanUp()
 		if (car != NULL)
 		{
 			App->physics->DestroyBody(car->body);
+			UnloadTexture(carTexture);
 			delete car;
 			car = NULL;
 		}
@@ -317,6 +319,16 @@ update_status ModuleGame::Update()
 		// (the car and the sensors are drawn by the physics debug draw, F1)
 		if (background != NULL) background->Draw();
 		background->DrawEditor();
+
+		if (car != NULL && carTexture.id != 0)
+		{
+			int x, y;
+			car->body->GetPosition(x, y);
+
+			float scale = (CAR_LENGTH_M * PIXELS_PER_METER) / carTexture.width;
+
+			App->renderer->Draw(carTexture, x, y, NULL, car->body->GetRotation() * RADTODEG, carTexture.width / 2, carTexture.height / 2, scale);
+		}
 	}
 
 	return UPDATE_CONTINUE;

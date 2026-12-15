@@ -12,7 +12,7 @@ ModulePhysics::ModulePhysics(Application* app, bool start_enabled) : Module(app,
 	world = NULL;
 	ground = NULL;
 	mouse_joint = NULL;
-	debug = true;
+	debug = false;
 
 	static_friction = 0.02f;
 	dynamic_friction = 0.015f;
