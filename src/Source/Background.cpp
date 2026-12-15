@@ -13,6 +13,9 @@
 
 #define TRACK_FILEPATH "Assets/track_walls.txt"
 
+#define MARGIN_LEFT 2000.0f
+#define MARGIN_TOP  1000.0f
+
 // Old track files stored walls in screen pixels at 50 px/m, already multiplied by "scale".
 // This is a fixed historical constant on purpose: it must NOT follow PIXELS_PER_METER.
 #define LEGACY_PIXELS_PER_METER 50.0f
@@ -63,7 +66,8 @@ void Background::SetScale(float newMetersPerTexel) {
 	LogTrackStats();
 }
 bool Background::Draw() {
-	renderer->Draw(texture, (int)position.x, (int)position.y, NULL, 0, 0, 0, RenderScale());
+	float s = RenderScale();
+	renderer->Draw(texture, (int)(-MARGIN_LEFT * s +30), (int)(-MARGIN_TOP * s - 10), NULL, 0, 0, 0, s);
 	return true;
 }
 
