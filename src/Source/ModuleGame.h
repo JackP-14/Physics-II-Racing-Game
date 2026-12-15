@@ -23,30 +23,42 @@ class PhysicEntity;
 // Race / win condition ------------------------------------
 // Cross the finish line in RACE_TIME_LIMIT seconds or less to win.
 // The finish line only counts after passing every checkpoint, in order.
-constexpr float RACE_TIME_LIMIT = 40.0f;
+constexpr float RACE_TIME_LIMIT = 80.0f;
 
 // 3-2-1-GO before the race timer starts (the car cannot move), and the clock ticks in the last seconds
 constexpr float COUNTDOWN_TIME = 3.0f;
 constexpr float LAST_SECONDS_WARNING = 10.0f;
 
-// All positions in METERS, measured on Assets/track_walls.txt (meters_per_texel 0.0759).
-// If the map scale changes (keys / and ]) these do NOT follow it: measure them again.
+// All positions in METERS, measured on Assets/track_walls.txt (meters_per_texel 0.016528925,
+// map "new map + colliders v1"). If the map or its scale changes (keys / and ]) these do NOT
+// follow it: measure them again.
 
-// Where the car starts (and goes back to on restart): top straight, facing +x (right)
-constexpr float CAR_SPAWN_X_M = 45.0f;
-constexpr float CAR_SPAWN_Y_M = 11.0f;
+// The top straight is tilted: it goes up to the right ~10 degrees (y grows downwards)
+constexpr float TOP_STRAIGHT_ANGLE_RAD = -0.174f;
 
-// Finish line: vertical strip across the top straight, a few meters ahead of the spawn
-constexpr float FINISH_X_M = 50.0f;
-constexpr float FINISH_Y_M = 11.7f;
+// Where the car starts (and goes back to on restart): top straight, facing right along it
+constexpr float CAR_SPAWN_X_M = 42.0f;
+constexpr float CAR_SPAWN_Y_M = 29.9f;
+constexpr float CAR_SPAWN_ANGLE_RAD = TOP_STRAIGHT_ANGLE_RAD;
+
+// Finish line: on top of the yellow line painted in background.png (texels 3128,1350 -> 3240,2015),
+// across the top straight, a few meters ahead of the spawn
+constexpr float FINISH_X_M = 52.63f;
+constexpr float FINISH_Y_M = 27.81f;
 constexpr float FINISH_HALF_W_M = 0.25f; // thickness / 2
-constexpr float FINISH_HALF_H_M = 5.5f;  // covers the whole track width
+constexpr float FINISH_HALF_H_M = 6.0f;  // covers the whole track width (the painted line is 11.2 m)
+constexpr float FINISH_ANGLE_RAD = -0.167f; // same tilt as the painted line
 
-// Checkpoint: vertical strip across the bottom straight (opposite side of the lap)
-constexpr float CHECKPOINT_X_M = 60.0f;
-constexpr float CHECKPOINT_Y_M = 81.9f;
-constexpr float CHECKPOINT_HALF_W_M = 0.25f;
-constexpr float CHECKPOINT_HALF_H_M = 5.5f;
+// Checkpoints: strips across the track, to be crossed IN THIS ORDER before the finish line counts.
+// half_w / half_h are the box half sizes before rotating it (one of them is the thickness).
+struct CheckpointDef { float x, y, half_w, half_h, angle; };
+constexpr CheckpointDef CHECKPOINT_DEFS[] =
+{
+	{ 159.2f, 50.0f,  5.2f,  0.25f, 0.0f },                   // 1: right side, going down
+	{  95.0f, 70.0f,  4.8f,  0.25f, 0.0f },                   // 2: central diagonal, going down
+	{  50.0f, 41.85f, 0.25f, 4.9f,  TOP_STRAIGHT_ANGLE_RAD }, // 3: corridor under the top straight, going left
+	{   5.4f, 45.0f,  5.6f,  0.25f, 0.0f },                   // 4: outer left side, going up
+};
 
 // Scenes ----------------------------------------------------
 enum class SceneID

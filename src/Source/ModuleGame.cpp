@@ -63,12 +63,15 @@ bool ModuleGame::Start()
 		speedOMeter = LoadTexture("Assets/speedOMeter.png");
 
 		// Finish line and checkpoints: static sensors (METERS), positions in ModuleGame.h
-		finishLine = App->physics->CreateRectangleSensorMeters(FINISH_X_M, FINISH_Y_M, FINISH_HALF_W_M, FINISH_HALF_H_M);
+		finishLine = App->physics->CreateRectangleSensorMeters(FINISH_X_M, FINISH_Y_M, FINISH_HALF_W_M, FINISH_HALF_H_M, FINISH_ANGLE_RAD);
 		finishLine->listener = this;
 
-		PhysBody* checkpoint = App->physics->CreateRectangleSensorMeters(CHECKPOINT_X_M, CHECKPOINT_Y_M, CHECKPOINT_HALF_W_M, CHECKPOINT_HALF_H_M);
-		checkpoint->listener = this;
-		checkpoints.push_back(checkpoint);
+		for (const CheckpointDef& def : CHECKPOINT_DEFS)
+		{
+			PhysBody* checkpoint = App->physics->CreateRectangleSensorMeters(def.x, def.y, def.half_w, def.half_h, def.angle);
+			checkpoint->listener = this;
+			checkpoints.push_back(checkpoint);
+		}
 
 		cars.push_back(car);
 
@@ -88,7 +91,7 @@ void ModuleGame::StartRace()
 {
 	if (car != NULL)
 	{
-		car->Reset(CAR_SPAWN_X_M, CAR_SPAWN_Y_M, 0.0f);
+		car->Reset(CAR_SPAWN_X_M, CAR_SPAWN_Y_M, CAR_SPAWN_ANGLE_RAD);
 		last_gear = car->GetGear();
 	}
 
