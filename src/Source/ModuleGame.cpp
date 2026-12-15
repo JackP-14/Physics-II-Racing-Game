@@ -574,6 +574,7 @@ void ModuleGame::DrawControlMenuCanvas()
 		DrawText("Use SPACE to engage the clutch, then LMB increase gears, RMB to decrease them.", GetScreenWidth() / 4, 280, 20, YELLOW);
 		DrawText("Use LSHIFT to engage the handbrake.", GetScreenWidth() / 4, 320, 20, YELLOW);
 		DrawText("If you don't want to use the gear system, press Y to change it to automatic.", GetScreenWidth() / 4, 360, 20, YELLOW);
+		DrawText("Press R to restart the race.", GetScreenWidth() / 4, 400, 20, YELLOW);
 	}
 	else
 	{
@@ -584,5 +585,6 @@ void ModuleGame::DrawControlMenuCanvas()
 		DrawText("Hold SPACE for the clutch, then LMB to shift up an' RMB to shift down.", GetScreenWidth() / 4, 280, 20, YELLOW);
 		DrawText("Hold LSHIFT to yank that handbrake, darlin'.", GetScreenWidth() / 4, 320, 20, YELLOW);
 		DrawText("Ain't fixin' to mess with gears? Press Y an' she'll shift herself.", GetScreenWidth() / 4, 360, 20, YELLOW);
+		DrawText("Hit R t' start the race over, hear?", GetScreenWidth() / 4, 400, 20, YELLOW);
 	}
 }

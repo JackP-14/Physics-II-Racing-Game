@@ -1,29 +1,34 @@
-# {Project Name}
+# SLOPRACE
+
+## Link to the Project Repo
+https://github.com/JackP-14/Physics-II-Racing-Game
 
 ## Description
 
-{project description}
+This project is a solo realistic 2D racing game.
 
 ## Key Features
 
- - {Feature01}
- - {Feature02}
- - {Feature03}
- - {Feature04}
+ - Sequential gear system using a clutch.
+ - Handbrake used to stop all four wheels.
+ - Both manual and automatic transmission.
  
 ## Controls
 
- - {ControlsScheme}
+ - WASD to accelerate, brake and steer.
+ - Space to engage the clutch.
+ - LMB to increase gears, RMB to decrease them.
+ - LSHift to engage the handbrake.
+ - Y to swap between manual and automatic.
+ - R to restart the race.
 
 ## Developers
 
- - {Dev01} - {Role(s)}
- - {Dev02} - {Role(s)}
- - {Dev03} - {Role(s)}
- - {Dev04} - {Role(s)}
+ - Marcel Ribot Llorens - Programmer, map designer
+ - Lux Duart Pérez - Artist, texture designer
+ - Daniel Martínez Martínez - Programmer
+ - Nil Fernández Muniente - Programmer
 
 ## License
 
 This project is licensed under an unmodified MIT license, which is an OSI-certified license that allows static linking with closed source software. Check [LICENSE](LICENSE) for further details.
-
-{AdditionalLicenses}
