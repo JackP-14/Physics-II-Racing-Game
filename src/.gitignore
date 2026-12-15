@@ -71,3 +71,6 @@ ipch/
 *.db
 *.opendb
 packages/
+
+# Local save of the best lap time (each player keeps their own)
+best_time.txt

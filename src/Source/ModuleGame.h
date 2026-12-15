@@ -29,6 +29,9 @@ constexpr float RACE_TIME_LIMIT = 80.0f;
 constexpr float COUNTDOWN_TIME = 3.0f;
 constexpr float LAST_SECONDS_WARNING = 10.0f;
 
+// Best lap time: kept between runs in this file (next to the exe's working directory, not in git)
+constexpr const char* BEST_TIME_FILEPATH = "best_time.txt";
+
 // All positions in METERS, measured on Assets/track_walls.txt (meters_per_texel 0.016528925,
 // map "new map + colliders v1"). If the map or its scale changes (keys / and ]) these do NOT
 // follow it: measure them again.
@@ -94,6 +97,11 @@ public:
 	void FinishRace(float time);
 	void DrawRaceHUD() const;
 
+	// Best lap time (saved in BEST_TIME_FILEPATH)
+	void LoadBestTime();
+	void SaveBestTime() const;
+	void RegisterLapTime(float time); // a full lap was completed: keeps it if it is the new best
+
 	void OnCollision(PhysBody* bodyA, PhysBody* bodyB) override;
 
 	// Sound
@@ -126,6 +134,10 @@ public:
 	Timer countdownTimer;
 	RaceState raceState = RaceState::COUNTDOWN;
 	float finishTime = 0.0f; // seconds, valid when the race is over
+
+	// Best lap ever (seconds), < 0 = no lap completed yet
+	float bestTime = -1.0f;
+	bool newBestTime = false; // the last lap beat the best one (shown until the next race)
 
 	// Sound effects (ids from ModuleAudio::LoadFx, 0 = not loaded)
 	std::vector<unsigned int*> audios;

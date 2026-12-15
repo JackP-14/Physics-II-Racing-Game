@@ -6,7 +6,8 @@
 #include "ModulePhysics.h"
 #include "Background.h"
 
-
+#include <fstream>
+#include <iomanip>
 
 using namespace std;
 
@@ -75,6 +76,7 @@ bool ModuleGame::Start()
 
 		cars.push_back(car);
 
+		LoadBestTime();
 		StartRace();
 
 		return ret;
@@ -97,6 +99,7 @@ void ModuleGame::StartRace()
 
 	raceState = RaceState::COUNTDOWN;
 	finishTime = 0.0f;
+	newBestTime = false;
 	checkpointsPassed = 0;
 	countdownTimer.Start();
 	raceTimer.Start();
@@ -122,6 +125,39 @@ void ModuleGame::FinishRace(float time)
 		raceState == RaceState::WON ? "WIN" : "LOSE", finishTime, RACE_TIME_LIMIT);
 }
 
+// Best lap time ----------------------------------------
+
+// Reads the best lap from BEST_TIME_FILEPATH (one number, seconds). No file or bad data = no best time yet
+void ModuleGame::LoadBestTime()
+{
+	bestTime = -1.0f;
+	ifstream file(BEST_TIME_FILEPATH);
+	float t;
+	if (file >> t && t > 0.0f) bestTime = t;
+	TraceLog(LOG_INFO, "BEST TIME: %s", bestTime > 0.0f ? TextFormat("%.2f s", bestTime) : "none yet");
+}
+
+void ModuleGame::SaveBestTime() const
+{
+	ofstream file(BEST_TIME_FILEPATH, ios::trunc);
+	if (!file.is_open())
+	{
+		TraceLog(LOG_WARNING, "BEST TIME: could not write %s", BEST_TIME_FILEPATH);
+		return;
+	}
+	file << fixed << setprecision(3) << bestTime << "\n";
+}
+
+void ModuleGame::RegisterLapTime(float time)
+{
+	if (bestTime > 0.0f && time >= bestTime) return;
+
+	bestTime = time;
+	newBestTime = true;
+	SaveBestTime();
+	TraceLog(LOG_INFO, "NEW BEST TIME: %.2f s", bestTime);
+}
+
 // Timer while racing, result when the race is over. Screen space (not affected by the camera)
 void ModuleGame::DrawRaceHUD() const
 {
@@ -136,6 +172,13 @@ void ModuleGame::DrawRaceHUD() const
 	const char* cpText = TextFormat("CHECKPOINTS %d / %d", checkpointsPassed, (int)checkpoints.size());
 	int smallSize = 20;
 	DrawText(cpText, SCREEN_WIDTH / 2 - MeasureText(cpText, smallSize) / 2, 10 + fontSize + 5, smallSize, WHITE);
+
+	// Best lap: small, top left corner, under the FPS counter (DrawFPS(10, 10) in ModuleRender, 20 px tall).
+	// Gold for the race that just set it
+	const int bestY = 40;
+	const char* bestText = (bestTime > 0.0f) ? TextFormat("BEST %.2f", bestTime) : "BEST --.--";
+	DrawText(bestText, 10, bestY, smallSize, newBestTime ? GOLD : WHITE);
+	if (newBestTime) DrawText("NEW BEST!", 10, bestY + smallSize + 4, smallSize, GOLD);
 
 	DrawTextureEx(speedOMeter, { GetScreenWidth() / 2.0f - speedOMeter.width * 0.125f, GetScreenHeight() - speedOMeter.height * 0.25f - 20 }, 0, 0.25f, WHITE);
 
@@ -416,7 +459,9 @@ void ModuleGame::OnCollision(PhysBody* bodyA, PhysBody* bodyB)
 		}
 
 		App->audio->PlayFx(finish_fx);
-		FinishRace((float)raceTimer.ReadSec());
+		float lapTime = (float)raceTimer.ReadSec();
+		RegisterLapTime(lapTime); // any full lap counts for the best time, even if it was too slow to win
+		FinishRace(lapTime);
 	}
 }
 
