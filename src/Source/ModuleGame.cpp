@@ -131,11 +131,11 @@ void ModuleGame::DrawRaceHUD() const
 	const char* timeText = TextFormat("TIME %.2f / %.2f", shownTime, RACE_TIME_LIMIT);
 	int fontSize = 30;
 	bool lastSeconds = raceState == RaceState::RACING && RACE_TIME_LIMIT - shownTime <= LAST_SECONDS_WARNING;
-	DrawText(timeText, SCREEN_WIDTH / 2 - MeasureText(timeText, fontSize) / 2, 10, fontSize, lastSeconds ? RED : BLACK);
+	DrawText(timeText, SCREEN_WIDTH / 2 - MeasureText(timeText, fontSize) / 2, 10, fontSize, lastSeconds ? RED : WHITE);
 
 	const char* cpText = TextFormat("CHECKPOINTS %d / %d", checkpointsPassed, (int)checkpoints.size());
 	int smallSize = 20;
-	DrawText(cpText, SCREEN_WIDTH / 2 - MeasureText(cpText, smallSize) / 2, 10 + fontSize + 5, smallSize, BLACK);
+	DrawText(cpText, SCREEN_WIDTH / 2 - MeasureText(cpText, smallSize) / 2, 10 + fontSize + 5, smallSize, WHITE);
 
 	DrawTextureEx(speedOMeter, { GetScreenWidth() / 2.0f - speedOMeter.width * 0.125f, GetScreenHeight() - speedOMeter.height * 0.25f - 20 }, 0, 0.25f, WHITE);
 
