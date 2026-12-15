@@ -104,8 +104,6 @@ void Car::Update()
 	brakeInput = brakePedal;
 	ResolveForces();
 
-	
-
 	TraceLog(LOG_INFO, "FORCE: %f", resultantForce);
 	TraceLog(LOG_INFO, "KM/H: %f", body->body->GetLinearVelocity().Length() * 3.6f);
 	TraceLog(LOG_INFO, "RPM: %f", rpm);
@@ -365,5 +363,10 @@ float Car::TireLateral(float alpha, float vLat, float axleMass, float maxF)
 	float f = maxF * sinf(1.3f * atanf(12.0f * alpha));          // pico a ~12 grados, cae solo al ~90% al deslizar (derrape controlable)
 	float stable = 0.5f * axleMass * fabsf(vLat) / PHYSICS_DT;   // evita oscilar a baja velocidad
 	return -fmaxf(-stable, fminf(f, stable));
+}
+
+float Car::GetSpeedKmh() const
+{
+	return body->body->GetLinearVelocity().Length() * 3.6f;
 }
 

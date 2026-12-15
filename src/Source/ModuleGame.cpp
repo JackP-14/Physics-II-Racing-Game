@@ -133,6 +133,9 @@ void ModuleGame::DrawRaceHUD() const
 	int smallSize = 20;
 	DrawText(cpText, SCREEN_WIDTH / 2 - MeasureText(cpText, smallSize) / 2, 10 + fontSize + 5, smallSize, BLACK);
 
+	DrawText(TextFormat("RPM %.0f", car->GetRpm()), GetScreenWidth() / 2 - 100, 600, 25, WHITE);
+	DrawText(TextFormat("SPEED %d", (int)car->GetSpeedKmh()), GetScreenWidth() / 2 - 100, 650, 25, WHITE);
+
 	// 3-2-1 during the countdown, GO! for the first second of the race
 	const char* countText = NULL;
 	if (raceState == RaceState::COUNTDOWN)

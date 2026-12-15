@@ -11,6 +11,7 @@ ModulePhysics::ModulePhysics(Application* app, bool start_enabled) : Module(app,
 {
 	world = NULL;
 	ground = NULL;
+	ground = NULL;
 	mouse_joint = NULL;
 	debug = false;
 
