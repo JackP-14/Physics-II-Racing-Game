@@ -37,6 +37,8 @@ public:
 
 	// Read-only state for the car sounds (ModuleGame)
 	float GetRpm() const { return rpm; }
+	int GetCurrentGear() const { return currentGear; }
+	float GetSpeedKmh() const;
 	float GetIdleRpm() const { return idleRpm; }
 	float GetRedLine() const { return redLine; }
 	float GetGas() const { return gasInput; }
@@ -65,6 +67,8 @@ private:
 	float rpm = 1000;
 	float idleRpm = 1000;
 	float redLine = 7000;
+
+	float linearVelocity;
 
 	float wheelDiameter = 0.67f; // os juro que no me lo he inventado
 

@@ -59,6 +59,8 @@ bool ModuleGame::Start()
 		App->audio->PlayMusic("Assets/Audio/Music/race_theme.mp3");
 
 		car = new Car(App->physics, CAR_SPAWN_X_M, CAR_SPAWN_Y_M);
+		carTexture = LoadTexture("Assets/slopRedLambo.png");
+		speedOMeter = LoadTexture("Assets/speedOMeter.png");
 
 		// Finish line and checkpoints: static sensors (METERS), positions in ModuleGame.h
 		finishLine = App->physics->CreateRectangleSensorMeters(FINISH_X_M, FINISH_Y_M, FINISH_HALF_W_M, FINISH_HALF_H_M);
@@ -132,6 +134,20 @@ void ModuleGame::DrawRaceHUD() const
 	int smallSize = 20;
 	DrawText(cpText, SCREEN_WIDTH / 2 - MeasureText(cpText, smallSize) / 2, 10 + fontSize + 5, smallSize, BLACK);
 
+	DrawTextureEx(speedOMeter, { GetScreenWidth() / 2.0f - speedOMeter.width * 0.125f, GetScreenHeight() - speedOMeter.height * 0.25f - 20 }, 0, 0.25f, WHITE);
+
+	Color rpmColor;
+	float rpm = car->GetRpm();
+	if (rpm < 7000) rpmColor = WHITE;
+	else rpmColor = RED;
+
+	DrawText(TextFormat("%.0f", rpm), GetScreenWidth() / 2 + 71 - MeasureText(TextFormat("%.0f", car->GetRpm()), 30) / 2 + 3, GetScreenHeight() - 103, 30, rpmColor);
+	DrawText(TextFormat("%d", (int)car->GetSpeedKmh()), GetScreenWidth() / 2 - 78 - MeasureText(TextFormat("%d", (int)car->GetSpeedKmh()), 30) / 2 + 3, GetScreenHeight() - 103, 30, WHITE);
+
+	int g = car->GetCurrentGear() - 1;
+	const char* gear = (g == 0) ? "N" : (g < 0) ? "R" : TextFormat("%d", g);
+	DrawText(gear, GetScreenWidth() / 2 - MeasureText(gear, 30) / 2, GetScreenHeight() - 103, 30, WHITE);
+
 	// 3-2-1 during the countdown, GO! for the first second of the race
 	const char* countText = NULL;
 	if (raceState == RaceState::COUNTDOWN)
@@ -183,6 +199,7 @@ bool ModuleGame::CleanUp()
 		if (car != NULL)
 		{
 			App->physics->DestroyBody(car->body);
+			UnloadTexture(carTexture);
 			delete car;
 			car = NULL;
 		}
@@ -317,6 +334,16 @@ update_status ModuleGame::Update()
 		// (the car and the sensors are drawn by the physics debug draw, F1)
 		if (background != NULL) background->Draw();
 		background->DrawEditor();
+
+		if (car != NULL && carTexture.id != 0)
+		{
+			int x, y;
+			car->body->GetPosition(x, y);
+
+			float scale = (CAR_LENGTH_M * PIXELS_PER_METER) / carTexture.width;
+
+			App->renderer->Draw(carTexture, x, y, NULL, car->body->GetRotation() * RADTODEG, carTexture.width / 2, carTexture.height / 2, scale);
+		}
 	}
 
 	return UPDATE_CONTINUE;

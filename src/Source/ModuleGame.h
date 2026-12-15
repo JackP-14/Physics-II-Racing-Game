@@ -145,6 +145,8 @@ public:
 	float impact_cooldown = 0.0f;
 
 	Car* car;
+	Texture2D carTexture = { 0 };
+	Texture2D speedOMeter = { 0 };
 	std::vector<Car*> cars;
 private:
 	Background* background = nullptr;
